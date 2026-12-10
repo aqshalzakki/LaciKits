@@ -4,7 +4,7 @@
   import { page } from '$app/state';
   import { House, Star, History, Settings, Menu, X, Sun, Moon, Search, Globe, LockKeyhole,
     FolderOpen, LayoutGrid, List, ChevronRight, ChevronDown, Check, PanelLeftClose, Shapes, SlidersHorizontal, RotateCcw, Download } from '@lucide/svelte';
-  import { tools, categories, detect, host, topTools, blurbs, aliases, categoryWords, type Tool } from '../../lib/catalog';
+  import { tools, categories, detect, host, topTools, byWeight, blurbs, aliases, categoryWords, type Tool } from '../../lib/catalog';
   import Seg from '../../lib/Seg.svelte';
   import Utility from '../../lib/Utility.svelte';
   import Colors from '../../lib/Colors.svelte';
@@ -86,21 +86,22 @@
   const ordered = (ids: string[]) => ids.flatMap(id => tools.filter(tool => tool.slug === id));
   const shown = $derived(section === 'favorites' ? ordered(favorites) : section === 'recent' ? ordered(history)
     : tools.filter(tool => !category || tool.category === category.category)
-      // Keep each category together so neighbouring cards share one icon style.
-      .toSorted((a, b) => categories.findIndex(c => c.category === a.category) - categories.findIndex(c => c.category === b.category)));
+      // Keep each category together so neighbouring cards share one icon style; the most useful lead each one.
+      .toSorted((a, b) => categories.findIndex(c => c.category === a.category) - categories.findIndex(c => c.category === b.category) || byWeight(a, b)));
   const matches = $derived.by(() => {
     const key = query.trim().toLowerCase();
     const words = key.split(/\s+/).filter(Boolean);
     function rank(tool: Tool) {
       const names = tool.name.map(n => n.toLowerCase());
       if (names.includes(key)) return 0;
-      if (names.some(n => n.startsWith(key))) return 1;
+      // A word of the name starting with the query counts like the whole name starting with it; weight decides among those.
+      if (names.some(n => (' ' + n).includes(' ' + key))) return 1;
       const hay = [...names,...tool.group,...tool.detail,tool.slug.replace(/-/g,' '),aliases[tool.slug] ?? '',categoryWords[tool.category] ?? ''].join(' ').toLowerCase();
       if (hay.includes(key)) return 2;
       // Every typed word must appear somewhere ("gabung pdf" finds Merge PDF).
       return words.length > 1 && words.every(w => hay.includes(w)) ? 2 : 3;
     }
-    return tools.filter(tool => rank(tool) < 3).sort((a,b) => rank(a) - rank(b));
+    return tools.filter(tool => rank(tool) < 3).sort((a,b) => rank(a) - rank(b) || byWeight(a,b));
   });
 
   function save(key: string, value: string) {
@@ -384,7 +385,7 @@
       <a class="option" class:active={index === selected} href={url('tools/' + tool.slug)} onclick={() => modal.close()}><tool.icon />{tool.name[i]}</a>
     {:else}<p>{t('Coba kata kunci lain.','Try another keyword.')}</p>{/each}
   {:else if mode === 'related'}
-    {#each tools.filter(tool => tool.category === current?.category && tool !== current) as tool}
+    {#each tools.filter(tool => tool.category === current?.category && tool !== current).sort(byWeight) as tool}
       <a class="option" href={url('tools/' + tool.slug)} onclick={() => modal.close()}><tool.icon />{tool.name[i]}</a>
     {/each}
   {:else if mode === 'settings'}

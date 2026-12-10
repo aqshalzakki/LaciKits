@@ -655,26 +655,27 @@ export function detect(files: File[]) {
   if (/\.txt$/i.test(file.name) || file.type === 'text/plain') return 'word-counter';
 }
 
-// Most used tools per category: the sidebar and the category page lead with these.
-const popular: Record<string, string[]> = {
-  images: ['image-crop', 'image-compress', 'image-resize', 'image-convert'],
-  pdf: ['pdf-merge', 'pdf-split', 'pdf-compress', 'pdf-rotate', 'pdf-to-jpg'],
-  developer: ['base64', 'uuid-generator', 'regex-tester', 'url-encode', 'timestamp-converter'],
-  text: ['word-counter', 'case-converter', 'text-diff', 'markdown-editor'],
-  design: ['design-studio', 'css-shadow', 'image-palette', 'aspect-ratio', 'px-to-rem'],
-  utilities: ['unit-converter', 'qr-generator', 'scientific-calculator', 'percentage-calculator'],
-  data: ['json-formatter', 'csv-studio', 'csv-to-json', 'json-to-csv'],
-  security: ['password-generator', 'file-hash', 'encrypt-text', 'jwt-inspect'],
-  files: ['zip-tool', 'file-inspector', 'batch-rename'],
-  media: ['video-compress', 'video-converter', 'audio-converter', 'screen-recorder'],
-  business: ['invoice-generator', 'vat-calculator', 'roi-calculator', 'receipt-generator'],
-  social: ['social-image-maker', 'social-character-counter', 'youtube-thumbnail-image'],
+// Weight of each tool, as the order inside its category (editorial judgement: the app collects no usage data).
+// Listed tools come first, in this order; everything else keeps the catalog order after them.
+const popular: Record<string, string> = {
+  images: 'image-compress image-crop image-resize image-convert remove-background jpg-to-png png-to-jpg webp-to-jpg webp-to-png image-optimizer batch-compress batch-convert batch-resize image-watermark add-text-to-image circle-crop rounded-corners image-rotate image-flip image-filters meme-generator screenshot-studio remove-white-background image-to-base64 favicon-generator gif-maker image-split image-combine exif-remover svg-to-png jpg-to-webp png-to-webp avif-to-jpg grayscale-image blur-image image-redact color-extractor image-metadata image-viewer image-dimensions',
+  pdf: 'pdf-merge pdf-compress pdf-split pdf-to-jpg images-to-pdf pdf-rotate pdf-organizer pdf-sign pdf-extract pdf-delete-pages pdf-watermark pdf-page-numbers docx-to-pdf pdf-to-text pdf-to-png pdf-viewer pdf-annotate text-to-pdf pdf-reorder pdf-crop pptx-to-pdf html-to-pdf markdown-to-pdf pdf-redact pdf-remove-metadata pdf-flatten',
+  developer: 'json-formatter base64 uuid-generator url-encode regex-tester jwt-decoder hash-generator html-formatter css-formatter sql-formatter diff-checker unix-timestamp slug-generator url-decoder base64-decode html-entities yaml-formatter cron-helper http-status camel-case snake-case random-string secret-generator curl-converter html-minifier css-minifier number-base-converter',
+  text: 'word-counter case-converter text-diff remove-duplicate-lines character-counter markdown-editor lorem-ipsum find-replace sort-lines remove-extra-spaces remove-empty-lines text-cleaner markdown-to-html html-to-markdown fancy-text-generator extract-emails extract-urls reading-time',
+  design: 'design-studio color-picker gradient-generator palette-generator contrast-checker css-shadow image-palette aspect-ratio px-to-rem border-radius type-scale glassmorphism-generator css-button-generator placeholder-image svg-optimizer',
+  utilities: 'qr-generator unit-converter password-generator scientific-calculator percentage-calculator qr-scanner stopwatch timer pomodoro-timer gamepad-tester keyboard-tester discount-calculator age-calculator date-difference bmi-calculator loan-calculator split-bill random-picker length-converter weight-converter temperature-converter timestamp-converter timezone-converter wifi-qr barcode-generator mouse-tester countdown-timer',
+  data: 'csv-studio csv-to-json json-to-csv json-validator json-viewer json-studio yaml-json csv-chart csv-cleaner json-diff json-to-typescript csv-analyzer json-to-sql csv-to-sql mock-data-generator',
+  security: 'passphrase-generator file-hash encrypt-file decrypt-file encrypt-text decrypt-text remove-metadata text-redactor jwt-inspect pin-generator',
+  files: 'zip-tool zip-create zip-browser batch-rename file-inspector duplicate-files file-compare',
+  media: 'video-compress video-converter audio-converter screen-recorder voice-recorder video-trim extract-audio video-to-gif audio-trimmer webcam-photo webcam-recorder mute-video video-resize video-crop audio-joiner audio-volume',
+  business: 'invoice-generator receipt-generator quote-generator vat-calculator profit-margin roi-calculator salary-calculator mortgage-calculator bill-generator purchase-order markup-calculator break-even-calculator amount-in-words',
+  social: 'social-image-maker social-image-resizer youtube-thumbnail-image instagram-post-image instagram-story-image social-character-counter caption-formatter og-image-maker profile-picture-maker',
 };
-export const topTools = (category: string, limit = 4): Tool[] => {
-  const members = tools.filter(tool => tool.category === category);
-  const picked = (popular[category] ?? []).flatMap(slug => members.filter(tool => tool.slug === slug)).slice(0, limit);
-  return picked.length ? picked : members.slice(0, limit);
-};
+const weight = new Map(Object.entries(popular).flatMap(([category, list]) => list.split(' ').map((slug, index) => [category + ' ' + slug, index] as const)));
+const rankOf = (tool: Tool) => weight.get(tool.category + ' ' + tool.slug) ?? 999;
+export const byWeight = (a: Tool, b: Tool) => rankOf(a) - rankOf(b);
+export const topTools = (category: string, limit = 4): Tool[] =>
+  tools.filter(tool => tool.category === category).sort(byWeight).slice(0, limit);
 export const blurbs: Record<string, Pair> = {
   images: ['Edit, konversi, dan optimalkan gambar langsung di browser.', 'Edit, convert and optimize images locally.'],
   pdf: ['Gabung, pisah, putar, kompres, dan edit PDF tanpa mengunggah.', 'Merge, split, rotate, compress and edit PDFs without uploading.'],
