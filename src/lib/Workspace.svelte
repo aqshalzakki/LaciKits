@@ -810,8 +810,8 @@
     {:else if items.length>1}
       <button class="primary" disabled={busy} onclick={convertAll}>{t('Konversi','Convert')} {items.length} {t('gambar','images')}</button>
     {/if}
-    {#if result}<a class="primary" href={result} download={downloadName || (pdf ? slug+'.pdf' : (init.name ?? slug)+'.' + outType.split('/')[1])}><Download />{t('Unduh','Download')}</a>
-    {:else}<button class="primary" disabled><Download />{t('Unduh','Download')}</button>{/if}
+    <!-- One element in both states, dimmed only if the wait is noticeable: swapping or blinking it on every edit reads as a jump. -->
+    <a class="primary" class:off={!result} role={result ? undefined : 'button'} aria-disabled={!result} href={result || undefined} download={result ? downloadName || (pdf ? slug+'.pdf' : (init.name ?? slug)+'.' + outType.split('/')[1]) : undefined}><Download />{t('Unduh','Download')}</a>
     <!-- Stays in place while a new result is made: removing it would reflow the bar and move the editor. -->
     {#if pdf ? slug!=='pdf-split' || !downloadName.endsWith('.zip') : items.length===1}<SendTo items={[{name: pdf ? slug+'.pdf' : slug+'.' + outType.split('/')[1], url: result}]} disabled={!result || downloadName.endsWith('.zip')} from={slug} {t}/>{/if}
   {/if}
@@ -1031,7 +1031,7 @@
           {:else}<p>{t('Belum ada lapisan. Pilih alat teks, bentuk, atau kuas.','No layers yet. Pick the text, shape or brush tool.')}</p>{/if}
         </section>
       {:else if panel==='select'}
-        <section><h2>{t('Lapisan terpilih','Selected layer')}</h2>
+        <section class="layer-section"><h2>{t('Lapisan terpilih','Selected layer')}</h2>
           {#if active}
             {#if active.kind!=='image'}<label>{t('Warna','Color')}<input type="color" value={active.color} oninput={e=>editLayer({color:e.currentTarget.value},false)} onchange={e=>editLayer({color:e.currentTarget.value},true)}/></label>{/if}
             {#if active.kind==='text'}
@@ -1085,8 +1085,8 @@
     {/if}
     {@render resultSection()}
     {@render outputSettings(compress)}
-    {#if last && size>items[0].size && !init.fullFrame}<section><p class="warn" role="note">{t('Hasil lebih besar dari file asli. Turunkan kualitas, pilih format lain, atau pakai file asli.','Larger than original. Lower the quality, choose another format, or keep the original.')}</p></section>{/if}
     {#if crop && last}<section><h2>{t('Pratinjau hasil','Output preview')}</h2><img class="thumb" src={last} alt={t('Pratinjau hasil','Output preview')}/></section>{/if}
+    {#if last && size>items[0].size && !init.fullFrame}<section><p class="warn" role="note">{t('Hasil lebih besar dari file asli. Turunkan kualitas, pilih format lain, atau pakai file asli.','Larger than original. Lower the quality, choose another format, or keep the original.')}</p></section>{/if}
   {/if}
 </aside>
 {/if}
@@ -1122,6 +1122,9 @@
   .stat {grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-flow:column;grid-template-rows:auto auto}
   .stat dd {font-size:20px;font-weight:750;color:var(--ink);white-space:nowrap}
   .warn {background:#fff4d6;color:#6b4400;border:1px solid #f0d28a;border-radius:10px;padding:10px 12px}
+  /* Room for the largest set of layer settings, so selecting and deselecting does not move what follows. */
+  @media (min-width:1024px){ .layer-section {min-height:27rem} }
+  .tool-actions a.off {opacity:.5;cursor:default;transition:opacity .15s 1.5s}
   .thumb {display:block;max-width:100%;max-height:160px;margin-top:10px;border-radius:8px;border:1px solid var(--line)}
   .layers {list-style:none;padding:0;margin:0}
   .layer-name {flex:1;justify-content:flex-start;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

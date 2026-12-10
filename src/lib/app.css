@@ -324,3 +324,7 @@ main {view-transition-name:content}
 .inspector .facts dd {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .inspector .summary {min-height:3em}
 html {scrollbar-gutter:stable}
+
+/* The Cancel button must fit inside the status bar, or the bar (and the stage above it) shifts while processing. */
+.statusline {padding-block:4px}
+.statusline button {min-height:30px}

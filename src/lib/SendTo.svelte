@@ -31,4 +31,5 @@
 
 <style>
   .send-to {min-height:46px;max-width:100%;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:inherit;font-weight:600;align-self:flex-start}
+  .send-to:disabled {opacity:.5;transition:opacity .15s 1.5s}
 </style>
