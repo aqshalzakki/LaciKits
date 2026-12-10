@@ -1,0 +1,7 @@
+.analysis/
+.svelte-kit/
+build/
+design/
+docs/
+jk-re.html
+catalog.json
