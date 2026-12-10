@@ -62,4 +62,38 @@ export const templates: Template[] = [
       text(['Nama · Tanggal', 'Name · Date'][i], w * 0.1, h * 0.84, u * 0.035, '#164fe0'),
     ], w);
   } },
+  { id: 'invite', name: ['Undangan', 'Invitation'], background: '#f7efe3', build: (w, h, i) => {
+    const u = Math.min(w, h);
+    return finish([
+      shape('rect', w * 0.07, h * 0.07, w * 0.93, h * 0.07 + u * 0.012, '#a8552f'),
+      shape('rect', w * 0.07, h * 0.93 - u * 0.012, w * 0.93, h * 0.93, '#a8552f'),
+      text(['Anda diundang', 'You are invited'][i], 0, h * 0.2, u * 0.05, '#a8552f', { centerAt: w / 2 }),
+      text(['Syukuran Rumah Baru', 'Housewarming'][i], 0, h * 0.34, u * 0.095, '#33231a', { centerAt: w / 2 }),
+      text(['Minggu, 12 Januari · 11.00', 'Sunday, 12 January · 11 am'][i], 0, h * 0.58, u * 0.045, '#33231a', { centerAt: w / 2 }),
+      text(['Jalan Melati No. 8', '8 Jasmine Street'][i], 0, h * 0.66, u * 0.045, '#6b5446', { centerAt: w / 2 }),
+    ], w);
+  } },
+  { id: 'pricelist', name: ['Daftar harga', 'Price list'], background: '#ffffff', build: (w, h, i) => {
+    const u = Math.min(w, h);
+    return finish([
+      shape('rect', 0, 0, w, h * 0.24, '#1d5c46'),
+      text(['DAFTAR MENU', 'MENU'][i], 0, h * 0.08, u * 0.09, '#ffffff', { centerAt: w / 2 }),
+      text(['Kopi susu', 'Milk coffee'][i], w * 0.12, h * 0.36, u * 0.05, '#101633'),
+      text('18.000', w * 0.68, h * 0.36, u * 0.05, '#1d5c46', { maxWidth: w * 0.2 }),
+      text(['Teh lemon', 'Lemon tea'][i], w * 0.12, h * 0.48, u * 0.05, '#101633'),
+      text('12.000', w * 0.68, h * 0.48, u * 0.05, '#1d5c46', { maxWidth: w * 0.2 }),
+      text(['Roti bakar', 'Toast'][i], w * 0.12, h * 0.6, u * 0.05, '#101633'),
+      text('15.000', w * 0.68, h * 0.6, u * 0.05, '#1d5c46', { maxWidth: w * 0.2 }),
+      text(['Buka tiap hari 08.00–21.00', 'Open daily 8 am – 9 pm'][i], 0, h * 0.82, u * 0.035, '#495570', { centerAt: w / 2 }),
+    ], w);
+  } },
+  { id: 'hiring', name: ['Lowongan kerja', 'Now hiring'], background: '#164fe0', build: (w, h, i) => {
+    const u = Math.min(w, h);
+    return finish([
+      text(['KAMI MENCARI', 'WE ARE HIRING'][i], w * 0.1, h * 0.16, u * 0.055, '#ffdf5d'),
+      text(['Desainer\nGrafis', 'Graphic\nDesigner'][i], w * 0.1, h * 0.3, u * 0.13, '#ffffff', { maxWidth: w * 0.8 }),
+      shape('rect', w * 0.1, h * 0.72, w * 0.9, h * 0.72 + u * 0.12, '#ffffff'),
+      text(['Kirim portofolio ke email kami', 'Send your portfolio by email'][i], 0, h * 0.72 + u * 0.04, u * 0.04, '#164fe0', { centerAt: w / 2, maxWidth: w * 0.74 }),
+    ], w);
+  } },
 ];

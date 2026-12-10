@@ -1,6 +1,6 @@
 # LaciKit
 
-A browser toolbox with 541 tools for images, PDF, audio and video, developer tasks, text, data, design, business documents and everyday utilities. Everything runs in your browser. Files and text are never uploaded.
+A browser toolbox with 543 tools for images, PDF, audio and video, developer tasks, text, data, design, business documents and everyday utilities. Everything runs in your browser. Files and text are never uploaded.
 
 **Live:** https://lacikit.vercel.app · Indonesian (default) and English
 
@@ -9,14 +9,14 @@ A browser toolbox with 541 tools for images, PDF, audio and video, developer tas
 | Area | Examples |
 |---|---|
 | Design Studio | Posters, stories, posts and slides from a blank canvas or a template, with editable text, shapes and images |
-| Images (87) | Photo Editor with crop, adjust, filters, text, shapes and layers · compress, resize, convert · batch tools · mockups · social image sizes |
-| PDF (55) | Merge, split, rotate, organize · compress · page numbers, watermark, redact, compare · PDF to images and text · text, Markdown, DOCX and PPTX to PDF |
+| Images (87) | Photo Editor with crop, adjust, filters, text, shapes and layers · compress, resize, convert · batch tools · AI background removal on your device · mockups · social image sizes |
+| PDF (57) | Merge, split, rotate, organize · compress · lock and unlock with a password · page numbers, watermark, redact, compare · PDF to images and text · text, Markdown, DOCX and PPTX to PDF |
 | Media (39) | Audio trim, speed, pitch, convert · video trim, crop, resize, compress, convert · webcam, screen and voice recorders |
 | Developer, Text, Data | JSON formatter with tree, table and schema views · CSV tools · regex tester · encoders · diff · Markdown |
 | Utilities | Unit and finance calculators · QR generator and scanner · stopwatch, timer, pomodoro · keyboard, mouse and gamepad testers |
 | Business, Design, Security, Files, Social | Invoices and receipts · CSS and SVG generators · hashes and encryption · ZIP and file inspectors · social image makers |
 
-Long file jobs keep running while you use other tools, with progress, pause and cancel in a floating tray. The Photo Editor has in-place text boxes and clipboard copy and paste.
+Long file, PDF and batch jobs keep running while you use other tools, with progress, pause and cancel in a floating tray. The Photo Editor has in-place text boxes, clipboard copy and paste, reset, and project files you can reopen later.
 
 Results can go straight to the next tool with **Continue with…**, without downloading first. LaciKit is installable (PWA) and works offline after the first visit.
 
@@ -44,7 +44,7 @@ On Windows PowerShell use `pnpm.cmd` if script execution is blocked.
 
 ## Built with
 
-SvelteKit 3, Svelte 5, `adapter-static` (fully prerendered), Tailwind, pdf-lib, pdf.js, jsQR, Dexie. Heavy libraries load on demand.
+SvelteKit 3, Svelte 5, `adapter-static` (fully prerendered), Tailwind, pdf-lib, pdf.js, onnxruntime-web, jsQR, Dexie. Heavy libraries load on demand.
 
 ## Project layout
 
@@ -69,3 +69,7 @@ Vercel serves the static `build/` folder. `vercel.json` and the explicit `adapte
 - Video editing re-encodes in real time in the browser, so a one-minute clip takes about a minute.
 - Not included: PDF password protection (needs encryption), an HTTP client and a JavaScript playground (blocked by the no-upload rule and CSP), a LaTeX editor.
 - Gamepad, keyboard and camera tools were tested with synthetic input, not real hardware.
+
+## Third-party model
+
+Background removal ships `static/models/silueta.onnx`, a size-reduced U²-Net published by a community member in [U-2-Net issue 295](https://github.com/xuebinqin/U-2-Net/issues/295) and distributed by the rembg project. U²-Net is Apache 2.0 (`static/models/LICENSE-U2Net.txt`); the reduced file states no separate license.

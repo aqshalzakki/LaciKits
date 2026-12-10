@@ -12,6 +12,11 @@
   let design=$state.raw<{files:File[];preset:Record<string,unknown>}|null>(null);
   let thumbs=$state.raw<string[]>([]);
   let failed=$state(false);
+  let projectPicker=$state<HTMLInputElement>();
+  function openProject(){
+    const file=projectPicker?.files?.[0];
+    if(file) design={files:[file],preset:{panel:'select',format:'png',name:file.name.replace(/\.lacikit$/i,''),fullFrame:true,onClose:()=>design=null}};
+  }
   const clamp=(n:number)=>Math.min(4000,Math.max(64,Math.round(n)||1080));
 
   function canvasOf(w:number,h:number,background:string){
@@ -41,7 +46,7 @@
     const blob=await new Promise<Blob|null>(done=>canvasOf(w,h,backgroundOf(template)).toBlob(done,'image/png'));
     if(!blob){failed=true;return}
     design={files:[new File([blob],'desain.png',{type:'image/png'})],
-      preset:{panel:'select',format:'png',name:'desain',fullFrame:true,layers:template.build(w,h,i),onClose:()=>design=null}};
+      preset:{panel:'select',format:'png',name:'desain',fullFrame:true,canvas:backgroundOf(template),layers:template.build(w,h,i),onClose:()=>design=null}};
   }
   // Nothing is saved to the device (files stay in memory only), so warn before the design is lost.
   const warning=()=>t('Desain belum diunduh akan hilang. Tinggalkan halaman?','Your design will be lost unless downloaded. Leave the page?');
@@ -53,7 +58,10 @@
 {#if design}
   {#key design}<Workspace slug="image-crop" files={design.files} preset={design.preset} {t}/>{/key}
 {:else}
-  <div class="tool-actions"></div>
+  <div class="tool-actions">
+    <button class="secondary" onclick={()=>projectPicker?.click()}>{t('Buka proyek','Open project')}</button>
+    <input hidden type="file" accept=".lacikit" bind:this={projectPicker} onchange={openProject}/>
+  </div>
   <div class="stage studio">
     <section>
       <h2>{t('1. Ukuran kanvas','1. Canvas size')}</h2>

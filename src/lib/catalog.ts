@@ -595,6 +595,8 @@ const specTools: Tool[] = [
   spec('pdf')('pdf-delete-blank', 'pdf', ['Hapus Halaman Kosong', 'PDF Delete Blank Pages'], ['Deteksi dan buang halaman kosong', 'Detect and drop blank pages']),
   spec('pdf')('pdf-redact', 'pdf', ['Sensor PDF', 'PDF Redact'], ['Tutup area dan hapus teksnya', 'Cover an area and remove its text']),
   spec('pdf')('pdf-compare', 'pdf', ['Bandingkan PDF', 'PDF Compare'], ['Beda halaman dan teks', 'Page and text differences']),
+  spec('pdf')('pdf-protect', 'pdf', ['Kunci PDF', 'Protect PDF'], ['Beri kata sandi AES-256', 'Add an AES-256 password']),
+  spec('pdf')('pdf-unlock', 'pdf', ['Buka Kunci PDF', 'Unlock PDF'], ['Hapus kata sandi yang kamu tahu', 'Remove a password you know']),
   spec('pdf')('pdf-page-numbers', 'pdf', ['Nomor Halaman PDF', 'PDF Page Numbers'], ['Tambah nomor halaman', 'Add page numbers']),
   spec('pdf')('pdf-header-footer', 'pdf', ['Header & Footer PDF', 'PDF Header & Footer'], ['Teks di atas dan bawah halaman', 'Text at the top and bottom of pages']),
   spec('pdf')('pdf-add-date', 'pdf', ['Tanggal di PDF', 'PDF Add Date'], ['Cap tanggal di halaman', 'Stamp a date on pages']),
@@ -618,7 +620,7 @@ const specTools: Tool[] = [
   spec('business')('proforma-invoice', 'business', ['Proforma Invoice', 'Proforma Invoice'], ['Faktur awal sebelum pembayaran', 'An invoice sent before payment']),
   spec('business')('credit-note', 'business', ['Nota Kredit', 'Credit Note'], ['Pengurang tagihan yang sudah terbit', 'A credit against an issued invoice']),
   spec('font')('font-inspector', 'design', ['Periksa Font', 'Font Inspector'], ['Nama, lisensi, cakupan Unicode', 'Names, license, Unicode coverage']),
-  spec('image')('remove-background', 'images', ['Hapus Latar Belakang', 'Remove Background'], ['Latar polos jadi transparan', 'Solid backgrounds become transparent']),
+  spec('image')('remove-background', 'images', ['Hapus Latar Belakang', 'Remove Background'], ['Pisahkan subjek dengan AI di perangkat', 'Cut out the subject with on-device AI']),
   spec('pdf')('pdf-to-images', 'pdf', ['PDF ke Gambar', 'PDF to Images'], ['Halaman PDF jadi gambar', 'PDF pages as images']),
   spec('office')('docx-to-pdf', 'pdf', ['Word ke PDF', 'Word to PDF'], ['Teks DOCX jadi PDF', 'DOCX text as a PDF']),
   spec('office')('pptx-to-pdf', 'pdf', ['PowerPoint ke PDF', 'PowerPoint to PDF'], ['Teks slide jadi PDF', 'Slide text as a PDF']),
@@ -649,6 +651,7 @@ export function detect(files: File[]) {
   if (!files.length) return;
   if (files.every(f => /\.pdf$/i.test(f.name) || f.type === 'application/pdf')) return 'pdf-merge';
   if (files.length !== 1) return;
+  if (/\.lacikit$/i.test(files[0].name)) return 'image-crop';
   const file = files[0];
   if (/\.(png|jpe?g|webp)$/i.test(file.name) || /^image\/(png|jpeg|webp)$/.test(file.type)) return 'image-compress';
   if (/\.json$/i.test(file.name) || file.type === 'application/json') return 'json-formatter';
@@ -659,7 +662,7 @@ export function detect(files: File[]) {
 // Listed tools come first, in this order; everything else keeps the catalog order after them.
 const popular: Record<string, string> = {
   images: 'image-compress image-crop image-resize image-convert remove-background jpg-to-png png-to-jpg webp-to-jpg webp-to-png image-optimizer batch-compress batch-convert batch-resize image-watermark add-text-to-image circle-crop rounded-corners image-rotate image-flip image-filters meme-generator screenshot-studio remove-white-background image-to-base64 favicon-generator gif-maker image-split image-combine exif-remover svg-to-png jpg-to-webp png-to-webp avif-to-jpg grayscale-image blur-image image-redact color-extractor image-metadata image-viewer image-dimensions',
-  pdf: 'pdf-merge pdf-compress pdf-split pdf-to-jpg images-to-pdf pdf-rotate pdf-organizer pdf-sign pdf-extract pdf-delete-pages pdf-watermark pdf-page-numbers docx-to-pdf pdf-to-text pdf-to-png pdf-viewer pdf-annotate text-to-pdf pdf-reorder pdf-crop pptx-to-pdf html-to-pdf markdown-to-pdf pdf-redact pdf-remove-metadata pdf-flatten',
+  pdf: 'pdf-merge pdf-compress pdf-split pdf-to-jpg images-to-pdf pdf-rotate pdf-organizer pdf-protect pdf-unlock pdf-sign pdf-extract pdf-delete-pages pdf-watermark pdf-page-numbers docx-to-pdf pdf-to-text pdf-to-png pdf-viewer pdf-annotate text-to-pdf pdf-reorder pdf-crop pptx-to-pdf html-to-pdf markdown-to-pdf pdf-redact pdf-remove-metadata pdf-flatten',
   developer: 'json-formatter base64 uuid-generator url-encode regex-tester jwt-decoder hash-generator html-formatter css-formatter sql-formatter diff-checker unix-timestamp slug-generator url-decoder base64-decode html-entities yaml-formatter cron-helper http-status camel-case snake-case random-string secret-generator curl-converter html-minifier css-minifier number-base-converter',
   text: 'word-counter case-converter text-diff remove-duplicate-lines character-counter markdown-editor lorem-ipsum find-replace sort-lines remove-extra-spaces remove-empty-lines text-cleaner markdown-to-html html-to-markdown fancy-text-generator extract-emails extract-urls reading-time',
   design: 'design-studio color-picker gradient-generator palette-generator contrast-checker css-shadow image-palette aspect-ratio px-to-rem border-radius type-scale glassmorphism-generator css-button-generator placeholder-image svg-optimizer',
@@ -701,6 +704,8 @@ export const aliases: Record<string, string> = {
   'image-crop': 'potong foto edit anotasi filter photoshop retouch editor photo',
   'image-resize': 'ubah ukuran perbesar perkecil dimensi resolusi',
   'remove-background': 'hapus latar belakang bg transparan background removal cutout',
+  'pdf-protect': 'kunci password sandi enkripsi lock encrypt',
+  'pdf-unlock': 'buka kunci hapus password sandi unlock decrypt',
   'pdf-merge': 'gabung gabungkan satukan pdf combine join',
   'pdf-split': 'pisah pecah potong halaman pdf extract ekstrak',
   'pdf-compress': 'kecilkan perkecil ukuran pdf shrink reduce',

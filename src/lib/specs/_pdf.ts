@@ -14,7 +14,7 @@ export async function loadDoc(file: Blob, t: T, opts: { ignoreEncryption?: boole
   const { PDFDocument } = await import('pdf-lib');
   try { return await PDFDocument.load(await bytesOf(file), { updateMetadata: false, ...opts }) }
   catch (e) {
-    if (/encrypted/i.test(String((e as Error)?.message))) throw new Error(t('PDF ini dilindungi kata sandi. Buka kuncinya dulu di aplikasi lain.', 'This PDF is password-protected. Unlock it in another app first.'));
+    if (/encrypted/i.test(String((e as Error)?.message))) throw new Error(t('PDF ini dilindungi kata sandi. Buka dulu dengan alat Buka Kunci PDF.', 'This PDF is password-protected. Use the Unlock PDF tool first.'));
     throw new Error(t('PDF tidak bisa dibaca. File mungkin rusak.', 'The PDF could not be read. The file may be damaged.'));
   }
 }

@@ -16,6 +16,7 @@
   import Timers from '../../lib/Timers.svelte';
   import Capture from '../../lib/Capture.svelte';
   import Studio from '../../lib/Studio.svelte';
+  import Update from '../../lib/Update.svelte';
   import JobTray from '../../lib/JobTray.svelte';
   import '@fontsource-variable/dm-sans/index.css';
   import '../../lib/app.css';
@@ -374,6 +375,7 @@
   {/if}
 </div>
 <JobTray {lang} {t} />
+<Update {t} />
 <input hidden type="file" multiple bind:this={picker} accept=".pdf,.json,.txt,.jpg,.jpeg,.png,.webp" onchange={() => {receive(picker.files); picker.value=''}} />
 <dialog bind:this={modal} onclose={() => {incoming=[]; modalOpen=false}} aria-labelledby="modal-title">
   <button class="close" aria-label={t('Tutup','Close')} onclick={() => modal.close()}><X /></button>

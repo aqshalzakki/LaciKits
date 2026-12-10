@@ -1,7 +1,10 @@
 node_modules/
 .svelte-kit/
 build/
-.analysis/
+.analysis/*
+# Pure Node tests that CI runs
+!.analysis/*.test.mjs
+!.analysis/catalog-check.mjs
 jk-re.html
 .vercel/
 

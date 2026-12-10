@@ -11,6 +11,7 @@
   let next=0;
   let task: Awaited<ReturnType<typeof openPdf>> | undefined;
   let version=0;
+  let first=true;
   const selected=$derived(new Set(parsePages(spec,order.length) ?? []));
 
   function clear(){
@@ -27,8 +28,11 @@
     const source=file, pages=count;
     untrack(clear);
     const id=version;
-    order=Array.from({length:pages},(_,i)=>({id:i,page:i,rotation:0}));
-    next=pages;
+    // An order that is already there when the grid first appears was kept from before leaving the page.
+    const kept=first ? untrack(()=>order) : [];
+    first=false;
+    if(!kept.length) order=Array.from({length:pages},(_,i)=>({id:i,page:i,rotation:0}));
+    next=Math.max(pages,...kept.map(o=>o.id+1));
     (async()=>{
       try {
         const loading=await openPdf(source);

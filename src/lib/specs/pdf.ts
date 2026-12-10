@@ -66,6 +66,37 @@ const render = (type: 'image/png' | 'image/jpeg' | 'image/webp', ext: string): S
 });
 
 const specs: Record<string, Spec> = {
+  // ---- password (@cantoo/pdf-lib: the pdf-lib fork that can encrypt and decrypt)
+  'pdf-protect': {
+    browser: true, manual: true, button: ['Kunci PDF', 'Lock PDF'],
+    fields: [pdfField(), { id: 'password', label: ['Kata sandi', 'Password'], kind: 'password', value: '' }, { id: 'again', label: ['Ulangi kata sandi', 'Repeat password'], kind: 'password', value: '' }],
+    run: async (v, t) => {
+      if (!v.files?.length || !v.password) return '';
+      if (v.password !== v.again) throw new Error(t('Kata sandi tidak sama.', 'The passwords do not match.'));
+      const file: File = v.files[0], { PDFDocument } = await import('@cantoo/pdf-lib');
+      await loadDoc(file, t); // rejects damaged and already locked files with a clear message
+      const doc = await PDFDocument.load(await bytesOf(file), { updateMetadata: false });
+      doc.encrypt({ userPassword: v.password, ownerPassword: v.password });
+      return { output: [out(`${stem(file.name)}-terkunci.pdf`, await doc.save())], note: ['Dikunci dengan AES-256. Kata sandi tidak bisa dipulihkan, jadi simpan baik-baik.', 'Locked with AES-256. The password cannot be recovered, so keep it safe.'] };
+    },
+  },
+  'pdf-unlock': {
+    browser: true, manual: true, button: ['Buka kunci', 'Unlock'],
+    fields: [pdfField(), { id: 'password', label: ['Kata sandi PDF', 'PDF password'], kind: 'password', value: '' }],
+    run: async (v, t) => {
+      if (!v.files?.length) return '';
+      const file: File = v.files[0], { PDFDocument } = await import('@cantoo/pdf-lib');
+      let doc;
+      try { doc = await PDFDocument.load(await bytesOf(file), { updateMetadata: false, password: v.password ?? '' }) }
+      catch (e) {
+        throw new Error(/password|encrypted/i.test(String((e as Error)?.message)) ? t('Kata sandi salah atau belum diisi.', 'Wrong or missing password.') : t('PDF tidak bisa dibaca. File mungkin rusak.', 'The PDF could not be read. The file may be damaged.'));
+      }
+      // Copying the pages into a new document leaves every trace of the encryption behind.
+      const clean = await PDFDocument.create();
+      (await clean.copyPages(doc, doc.getPageIndices())).forEach(page => clean.addPage(page));
+      return { output: [out(`${stem(file.name)}-terbuka.pdf`, await clean.save())], note: ['Salinan tanpa kata sandi. Bookmark dan formulir interaktif tidak ikut disalin.', 'A copy without a password. Bookmarks and interactive forms are not carried over.'] };
+    },
+  },
   // ---- stamps
   'pdf-page-numbers': edit('numbered', [{ id: 'fmt', label: ['Format', 'Format'], kind: 'select', value: 'n of', options: [['n', '1'], ['n of', '1 / 10'], ['page n', 'Page 1'], ['n-n', '- 1 -']] }, { id: 'style', label: ['Angka', 'Numerals'], kind: 'seg', value: 'num', options: [['num', '1 2 3'], ['roman', 'i ii iii'], ['alpha', 'a b c']] }, num('start', ['Nomor awal', 'Start at'], 1), { id: 'skipFirst', label: ['Lewati halaman pertama (sampul)', 'Skip the first page (cover)'], kind: 'check', value: false }, ...stampFields()], async (doc, v, _t, { lib, idx }) => {
     const list = v.skipFirst ? idx.filter(i => i > 0) : idx;

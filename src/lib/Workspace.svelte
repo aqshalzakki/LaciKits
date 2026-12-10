@@ -3,6 +3,10 @@
   let layerClipboard: import('./annotate').Layer | undefined;
 </script>
 <script lang="ts">
+  import { jobs, type Job } from './jobs.svelte';
+  import type { RunCtx } from './specs/types';
+  import { save } from './save';
+  import { parseProject, projectText, fromDataUrl, toDataUrl } from './project';
   import SendTo from './SendTo.svelte';
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import Cropper from './Cropper.svelte';
@@ -13,7 +17,7 @@
   import { bounds, drawLayers, transformLayers, type Kind, type Layer } from './annotate';
   import { fitCrop } from './crop-ratio';
   import { parsePages, pageList } from './pages';
-  import { FolderOpen, Download, ArrowUp, ArrowDown, GripVertical, X, RotateCcw, RotateCw, FlipHorizontal2, FlipVertical2,
+  import { FolderOpen, Download, ArrowUp, ArrowDown, GripVertical, X, RotateCcw, Save, RotateCw, FlipHorizontal2, FlipVertical2,
     MousePointer2, Crop, SlidersHorizontal, Sparkles, Type, Square, Circle, MoveUpRight, Minus, Brush, Eraser, Frame, Layers,
     ImagePlus, Undo2, Redo2, ZoomIn, ZoomOut, Maximize, Eye, EyeOff, Trash2, Plus, FilePlus2, Lock, LockOpen } from '@lucide/svelte';
   import { adjust, keystone, coverScale, neutral } from './image-adjust';
@@ -174,20 +178,21 @@
   let compare = $state(50);
   let size = $state(0);
   let pages = $state(0);
-  let worker: Worker | undefined;
   let timer: ReturnType<typeof setTimeout>;
   let version = 0;
 
   // One history for the photo editor: crop, geometry, adjustments, frame and layers.
   type Snap={layers:Layer[];quarter:number;flipX:boolean;flipY:boolean;straighten:number;tone:typeof neutral;pv:number;ph:number;
-    rect:{x:number;y:number;width:number;height:number};aspect:number;frame:[number,string,number]};
+    rect:{x:number;y:number;width:number;height:number};aspect:number;frame:[number,string,number];canvas?:string};
   let past=$state.raw<Snap[]>([]);
   let future=$state.raw<Snap[]>([]);
   let committed: Snap | undefined;
+  // The editor as the picture was opened, for "reset all".
+  let original: Snap | undefined;
   // A geometry edit changes the crop only once its bake finishes, so the new snapshot is taken then.
   let stale=false;
   const snap=():Snap=>({layers,quarter,flipX,flipY,straighten,tone:{...tone},pv:perspectiveV,ph:perspectiveH,
-    rect:{x,y,width,height},aspect:cropAspect,frame:[borderWidth,borderColor,radius]});
+    rect:{x,y,width,height},aspect:cropAspect,frame:[borderWidth,borderColor,radius],canvas:canvasColor || undefined});
   function record(){
     if(!crop || !committed) return;
     past=[...past.slice(-49),committed];
@@ -197,6 +202,8 @@
   function restore(s:Snap){
     const geometry=s.quarter!==quarter || s.flipX!==flipX || s.flipY!==flipY || s.straighten!==straighten || s.pv!==perspectiveV ||
       s.ph!==perspectiveH || Object.keys(neutral).some(k=>s.tone[k as keyof typeof neutral]!==tone[k as keyof typeof neutral]);
+    const repaint=!!s.canvas && s.canvas!==canvasColor;
+    if(repaint) swapCanvas(s.canvas!);
     ({layers,quarter,flipX,flipY,straighten}=s);
     tone={...s.tone};
     perspectiveV=s.pv;
@@ -207,7 +214,7 @@
     committed=s;
     stale=false;
     selected=undefined;
-    if(geometry){restoreRect={...s.rect};scheduleBake()} else compress();
+    if(geometry || repaint){restoreRect={...s.rect};scheduleBake()} else compress();
   }
   function undo(){
     if(!past.length || !committed || baking) return;
@@ -215,6 +222,13 @@
     const s=past.at(-1)!;
     past=past.slice(0,-1);
     restore(s);
+  }
+  // A step in the history like any other, so Undo brings the edits back.
+  function resetAll(){
+    if(!original || !committed || baking) return;
+    past=[...past.slice(-49),committed];
+    future=[];
+    restore(original);
   }
   function redo(){
     if(!future.length || !committed || baking) return;
@@ -232,8 +246,8 @@
   function reset() {
     version++;
     clearTimeout(timer);
-    worker?.terminate();
-    worker = undefined;
+    // A changed setting makes a run stale; leaving the page does not.
+    if(job && !leaving){ jobs.drop(job); job=undefined }
     limit=0;
     if (result!==last) URL.revokeObjectURL(result);
     result = '';
@@ -244,9 +258,13 @@
   function closeLayers(){
     for(const layer of new Set([...layers,...past.flatMap(s=>s.layers),...future.flatMap(s=>s.layers)])) layer.image?.close();
   }
-  onDestroy(() => { forget(); bakeVersion++; working?.close(); clearTimeout(bakeTimer); inspector?.terminate(); URL.revokeObjectURL(source); closeLayers() });
+  onDestroy(() => { leaving=true; if(job) jobs.detach(job); forget(); bakeVersion++; working?.close(); clearTimeout(bakeTimer); inspector?.terminate(); URL.revokeObjectURL(source); closeLayers() });
   onMount(() => {
     if (files.length) load(files);
+    else if(!crop){
+      const kept=jobs.attach(slug);
+      if(kept){ restoreSettings(kept.values as ReturnType<typeof settings>); job=kept }
+    }
     const probe=document.createElement('canvas');
     probe.width=probe.height=1;
     probe.toBlob(blob=>{avif=blob?.type==='image/avif';probe.width=0},'image/avif');
@@ -270,13 +288,45 @@
     inspectPages();
     init.onClose?.();
   }
+  let projectFailed=$state(false);
+  const isProject=(file:File|undefined)=>!!file && /\.lacikit$/i.test(file.name);
+  async function saveProject() {
+    if(!committed || !items[0]) return;
+    const state=snap();
+    const saved=await Promise.all(state.layers.map(async ({image,...layer})=>{
+      if(!image) return layer;
+      const canvas=document.createElement('canvas');
+      canvas.width=image.width; canvas.height=image.height;
+      canvas.getContext('2d')!.drawImage(image,0,0);
+      return {...layer,image:canvas.toDataURL('image/png')};
+    }));
+    const name=(init.name ?? items[0].name.replace(/\.[^.]+$/,'')) || 'proyek';
+    save(projectText(items[0].name,await toDataUrl(items[0]),{...state,layers:saved}),name+'.lacikit','application/json');
+  }
+  async function openProject(file:File) {
+    projectFailed=false;
+    try {
+      const project=parseProject(await file.text());
+      const restored:Layer[]=await Promise.all(project.snap.layers.map(async ({image,...layer})=>
+        ({...layer,...(image && {image:await createImageBitmap(fromDataUrl(image,'layer.png'))})}) as Layer));
+      await load([fromDataUrl(project.picture,project.name)]);
+      if(!committed) throw Error('picture');
+      const state:Snap={...project.snap,layers:restored};
+      canvasColor=state.canvas ?? '';
+      restore(state);
+      original=state;
+      past=future=[];
+    } catch { projectFailed=true }
+  }
   async function load(newFiles:File[]) {
     if (!newFiles.length) return;
+    if (crop && isProject(newFiles[0])) return openProject(newFiles[0]);
     forget();
     const id = version;
     if (pdf) {
       items = multiple ? [...items,...newFiles] : newFiles;
       if (ranged) spec='1';
+      order=[];
       inspectPages();
       return;
     }
@@ -293,6 +343,9 @@
       ratio=width/height;
       x=y=0;
       cropAspect=0;
+      // Like the template layers, the canvas colour belongs to the first picture only.
+      canvasColor=startCanvas ?? '';
+      startCanvas=undefined;
       bakeVersion++;
       clearTimeout(bakeTimer);
       baking=false;
@@ -319,6 +372,7 @@
         committed=snap();
       }
       if(crop && init.fullFrame) committed=snap();
+      original=committed;
       bitmap.close();
     } catch {if(id===version) issue=true; return}
     source = URL.createObjectURL(items[0]);
@@ -470,6 +524,24 @@
       if(id===bakeVersion){baking=false;issue=true;busy=false;if(stale){stale=false;committed=snap()}}
     } finally {canvas.width=0}
   }
+  // Design Studio canvases are one flat colour, so changing it means swapping the picture under the layers.
+  // Empty for photos, which must never be painted over.
+  let canvasColor=$state('');
+  let startCanvas:string|undefined=init.canvas;
+  function swapCanvas(value:string) {
+    canvasColor=value;
+    const canvas=document.createElement('canvas');
+    canvas.width=baseWidth; canvas.height=baseHeight;
+    const ctx=canvas.getContext('2d')!;
+    ctx.fillStyle=value; ctx.fillRect(0,0,canvas.width,canvas.height);
+    items=[fromDataUrl(canvas.toDataURL('image/png'),items[0].name)];
+    canvas.width=0;
+  }
+  function paintCanvas(value:string) {
+    swapCanvas(value);
+    scheduleBake();
+    record();
+  }
   function numericCrop() {
     cropAspect=0;
     x=Math.min(imageWidth-1,Math.max(0,Math.round(x||0)));
@@ -551,55 +623,88 @@
   }
   const typeFor = (file:File) => format!=='same' ? 'image/'+format :
     ['image/jpeg','image/png','image/webp'].includes(file.type) ? file.type : 'image/png';
-  async function convertAll() {
-    reset();
-    const id = version;
-    busy = true;
-    const done: {name:string;data:Blob}[] = [];
-    const failed: string[] = [];
-    for (const file of items) {
-      const canvas = document.createElement('canvas');
-      try {
-        const bitmap = await createImageBitmap(file);
-        if (id !== version) { bitmap.close(); return }
-        const k = maxSide ? Math.min(1,maxSide/Math.max(bitmap.width,bitmap.height)) : 1;
-        canvas.width = Math.max(1,Math.round(bitmap.width*k));
-        canvas.height = Math.max(1,Math.round(bitmap.height*k));
-        const ctx = canvas.getContext('2d')!;
-        const type = typeFor(file);
-        if (type==='image/jpeg') { ctx.fillStyle=background; ctx.fillRect(0,0,canvas.width,canvas.height) }
-        ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
-        bitmap.close();
-        const blob = await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,type,quality/100));
-        if (id !== version) return;
-        if (blob?.type !== type) throw Error('Encoding failed');
-        done.push({name:file.name.replace(/\.[^.]+$/,'')+suffix+'.'+type.split('/')[1].replace('jpeg','jpg'),data:blob});
-      } catch {
-        if (id !== version) return;
-        failed.push(file.name);
-      } finally { canvas.width = 0 }
-    }
-    if (!done.length) { issue=true; busy=false; return }
-    const archive = await (await import('./zip')).zip(done);
-    if (id !== version) return;
-    failedNames = failed;
-    downloadName = 'lacikit-images.zip';
-    outSize = done.length+' '+t('gambar','images');
-    finish(archive);
+  // Batch conversion and PDF runs live in the job store, so they carry on when the user leaves the page.
+  let job=$state.raw<Job>();
+  let leaving=false;
+  type Info={name?:string;failed?:string[];pages?:number;count?:string;limit?:number};
+  // Everything needed to show the page again as it was left; memory only, like the rest of the job.
+  const settings=()=>({items,pageCounts,ranges,spec,splitMode,everyN,order:$state.snapshot(order),suffix,background,maxSide,quality,
+    pageSize,orientation,fill,margin,imageQuality,watermark,markSize,markOpacity,info:{} as Info});
+  function restoreSettings(v:ReturnType<typeof settings>){
+    ({items,pageCounts,ranges,spec,splitMode,everyN,order,suffix,background,maxSide,quality,
+      pageSize,orientation,fill,margin,imageQuality,watermark,markSize,markOpacity}=v);
   }
-  async function merge() {
+  function startJob(run:(info:Info,ctx:RunCtx)=>Promise<Blob>){
+    const values=settings();
+    job=jobs.start(slug,values,async ctx=>{
+      const info=values.info, blob=await run(info,ctx);
+      return {output:[{name:info.name ?? '',blob}]};
+    },{cancelled:t('Dibatalkan.','Cancelled.'),invalid:t('File gagal diproses.','Could not process file.')});
+  }
+  $effect(()=>{
+    if(!job) return;
+    const status=job.status;
+    untrack(()=>{
+      if(status==='running' || status==='paused'){ busy=true; return }
+      const info:Info=job!.values.info;
+      if(status==='done'){
+        downloadName=info.name ?? ''; failedNames=info.failed ?? []; pages=info.pages ?? 0; outSize=info.count ?? outSize;
+        finish(job!.out!.output![0].blob);
+      } else { busy=false; if(job!.error!==t('Dibatalkan.','Cancelled.')){ issue=true; limit=info.limit ?? 0 } }
+    });
+  });
+  const stop=(signal:AbortSignal)=>{ if(signal.aborted) throw Error('cancelled') };
+  function convertAll() {
     reset();
-    busy = true;
-    const id = version;
-    const inputs: Blob[] = [];
-    if (slug === 'images-to-pdf') {
-      // WebKit can decode images on the page even when its worker cannot.
-      try {
-        for (const file of items) {
+    busy = true; issue = false;
+    const files=items, max=maxSide, fillColor=background, level=quality/100, tail=suffix, kind=new Map(files.map(file=>[file,typeFor(file)])), unit=t('gambar','images');
+    startJob(async (info,ctx)=>{
+      const done: {name:string;data:Blob}[] = [];
+      const failed: string[] = [];
+      for (const [index,file] of files.entries()) {
+        stop(ctx.signal);
+        ctx.progress(index/files.length);
+        const canvas = document.createElement('canvas');
+        try {
+          const bitmap = await createImageBitmap(file);
+          const k = max ? Math.min(1,max/Math.max(bitmap.width,bitmap.height)) : 1;
+          canvas.width = Math.max(1,Math.round(bitmap.width*k));
+          canvas.height = Math.max(1,Math.round(bitmap.height*k));
+          const ctx2 = canvas.getContext('2d')!;
+          const type = kind.get(file)!;
+          if (type==='image/jpeg') { ctx2.fillStyle=fillColor; ctx2.fillRect(0,0,canvas.width,canvas.height) }
+          ctx2.drawImage(bitmap,0,0,canvas.width,canvas.height);
+          bitmap.close();
+          const blob = await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,type,level));
+          if (blob?.type !== type) throw Error('Encoding failed');
+          done.push({name:file.name.replace(/\.[^.]+$/,'')+tail+'.'+type.split('/')[1].replace('jpeg','jpg'),data:blob});
+        } catch {
+          failed.push(file.name);
+        } finally { canvas.width = 0 }
+      }
+      stop(ctx.signal);
+      if (!done.length) throw Error(t('File gagal diproses.','Could not process file.'));
+      Object.assign(info,{failed,name:'lacikit-images.zip',count:done.length+' '+unit});
+      return (await import('./zip')).zip(done);
+    });
+  }
+  function merge() {
+    reset();
+    busy = true; issue = false;
+    const tool=slug, files=items, jpeg=imageQuality<100, level=imageQuality/100, parts=groups, base=items[0]?.name.replace(/\.pdf$/i,'') || 'lacikit', page=t('hal','p');
+    const message={slug,selections:$state.snapshot(selections),groups:$state.snapshot(parts),order:organizing?$state.snapshot(order):undefined,
+      watermark:organizing && watermark.trim() ? {text:watermark.trim(),opacity:markOpacity,size:markSize} : undefined,
+      layout:{pageSize,orientation,fill,margin:Math.max(0,margin||0)*72/25.4}};
+    startJob(async (info,ctx)=>{
+      const inputs: Blob[] = [];
+      if (tool === 'images-to-pdf') {
+        // WebKit can decode images on the page even when its worker cannot.
+        for (const [index,file] of files.entries()) {
+          stop(ctx.signal);
+          ctx.progress(index/files.length*0.8);
           const bitmap = await createImageBitmap(file);
           const canvas = document.createElement('canvas');
           try {
-            if (id !== version) return;
             canvas.width = bitmap.width;
             canvas.height = bitmap.height;
             canvas.getContext('2d')!.drawImage(bitmap, 0, 0);
@@ -607,43 +712,35 @@
             bitmap.close();
           }
           // Below 100%, pages carry JPEG at that quality (on white) to keep the PDF small.
-          if (imageQuality<100) {
-            const ctx = canvas.getContext('2d')!;
-            ctx.globalCompositeOperation = 'destination-over';
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
+          if (jpeg) {
+            const paint = canvas.getContext('2d')!;
+            paint.globalCompositeOperation = 'destination-over';
+            paint.fillStyle = '#ffffff';
+            paint.fillRect(0, 0, canvas.width, canvas.height);
           }
-          const png = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, imageQuality<100 ? 'image/jpeg' : 'image/png', imageQuality/100));
+          const png = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, jpeg ? 'image/jpeg' : 'image/png', level));
           canvas.width = 0;
-          if (id !== version) return;
           if (!png) throw Error('Image conversion failed');
           inputs.push(png);
         }
-      } catch {
-        if (id === version) { busy = false; issue = true }
-        return;
       }
-    }
-    worker = new Worker(new URL('./process.worker.ts',import.meta.url), {type:'module'});
-    worker.onerror = () => { if (id === version) { reset(); issue=true } };
-    const base = items[0]?.name.replace(/\.pdf$/i,'') || 'lacikit';
-    const parts = groups;
-    worker.onmessage = async ({data}) => {
-      if (id !== version) return;
-      worker?.terminate();
-      worker = undefined;
-      if (data.error) { reset(); issue = true; limit=data.limit || 0; return }
-      pages = data.pages;
-      if (!data.blobs || data.blobs.length===1) { finish(data.blob ?? data.blobs[0]); return }
-      const label = (group:number[]) => group.length>1 ? (group[0]+1)+'-'+(group.at(-1)!+1) : String(group[0]+1);
-      const archive = await (await import('./zip')).zip(data.blobs.map((blob:Blob,i:number)=>({name:base+'-'+t('hal','p')+label(parts![i])+'.pdf',data:blob})));
-      if (id !== version) return;
-      downloadName = base+'-split.zip';
-      finish(archive);
-    };
-    worker.postMessage({items: inputs.length ? inputs : items,slug,selections:$state.snapshot(selections),groups:$state.snapshot(parts),order:organizing?$state.snapshot(order):undefined,
-      watermark:organizing && watermark.trim() ? {text:watermark.trim(),opacity:markOpacity,size:markSize} : undefined,
-      layout:{pageSize,orientation,fill,margin:Math.max(0,margin||0)*72/25.4}});
+      stop(ctx.signal);
+      const worker = new Worker(new URL('./process.worker.ts',import.meta.url), {type:'module'});
+      try {
+        const data = await new Promise<any>((resolve,reject)=>{
+          ctx.signal.addEventListener('abort',()=>reject(Error('cancelled')),{once:true});
+          worker.onerror = () => reject(Error(''));
+          worker.onmessage = ({data}) => resolve(data);
+          worker.postMessage({...message,items: inputs.length ? inputs : files});
+        });
+        if (data.error) { info.limit=data.limit || 0; throw Error('') }
+        info.pages = data.pages;
+        if (!data.blobs || data.blobs.length===1) return data.blob ?? data.blobs[0];
+        const label = (group:number[]) => group.length>1 ? (group[0]+1)+'-'+(group.at(-1)!+1) : String(group[0]+1);
+        info.name = base+'-split.zip';
+        return (await import('./zip')).zip(data.blobs.map((blob:Blob,i:number)=>({name:base+'-'+page+label(parts![i])+'.pdf',data:blob})));
+      } finally { worker.terminate() }
+    });
   }
   function move(index:number,delta:number) {
     if (!delta || index<0 || index+delta<0 || index+delta>=items.length) return;
@@ -708,6 +805,7 @@
     if(event.key===' ' && !typing) space=event.type==='keydown';
     if(event.type!=='keydown' || !crop || !source || typing) return;
     if((event.ctrlKey || event.metaKey) && event.key.toLowerCase()==='d' && active){ event.preventDefault(); duplicate(active); return }
+    if((event.ctrlKey || event.metaKey) && event.key.toLowerCase()==='s'){ event.preventDefault(); saveProject(); return }
     if((event.ctrlKey || event.metaKey) && ['z','y'].includes(event.key.toLowerCase())){
       event.preventDefault();
       if(event.key.toLowerCase()==='y' || event.shiftKey) redo(); else undo();
@@ -790,7 +888,7 @@
   {/if}
 {/snippet}
 
-<input hidden type="file" multiple={multiple} accept={image ? '.jpg,.jpeg,.webp,.png,.avif,.bmp,.gif' : slug==='images-to-pdf' ? '.jpg,.jpeg,.webp,.png' : '.pdf'} bind:this={picker}
+<input hidden type="file" multiple={multiple} accept={image ? '.jpg,.jpeg,.webp,.png,.avif,.bmp,.gif'+(crop ? ',.lacikit' : '') : slug==='images-to-pdf' ? '.jpg,.jpeg,.webp,.png' : '.pdf'} bind:this={picker}
   onchange={() => {load(Array.from(picker.files ?? [])); picker.value=''}} />
 <input hidden type="file" accept=".jpg,.jpeg,.png,.webp" bind:this={layerPicker} onchange={()=>{addImage(layerPicker.files?.[0]);layerPicker.value=''}}/>
 
@@ -799,8 +897,11 @@
     <button class="primary" onclick={pick}><FolderOpen />{t('Buka file','Open file')}</button>
   {:else}
     {#if crop && source}
-      <button class="secondary" aria-label={t('Urungkan','Undo')} disabled={!past.length} onclick={undo}><Undo2 /></button>
-      <button class="secondary" aria-label={t('Ulangi','Redo')} disabled={!future.length} onclick={redo}><Redo2 /></button>
+      <div class="history">
+        <button class="secondary" aria-label={t('Urungkan','Undo')} disabled={!past.length} onclick={undo}><Undo2 /></button>
+        <button class="secondary" aria-label={t('Ulangi','Redo')} disabled={!future.length} onclick={redo}><Redo2 /></button>
+        <button class="secondary" aria-label={t('Atur ulang semua','Reset all')} title={t('Atur ulang semua','Reset all')} disabled={!past.length} onclick={resetAll}><RotateCcw /></button>
+      </div>
     {/if}
     {#if multiple}<button class="secondary" onclick={() => {appending=true;picker.click()}}><FilePlus2 />{slug==='pdf-merge' ? t('Tambah PDF','Add PDFs') : t('Tambah gambar','Add images')}</button>{/if}
     <button class="secondary" onclick={pick}><FolderOpen />{t('Buka file','Open file')}</button>
@@ -872,6 +973,7 @@
             <button aria-label={t(name,en)} title={t(name,en)} aria-pressed={panel===id} onclick={()=>{panel=id; if(id==='text') addText()}}><Icon /></button>
           {/each}
           <button aria-label={t('Tambah lapisan gambar','Add image layer')} title={t('Tambah lapisan gambar','Add image layer')} onclick={()=>layerPicker.click()}><ImagePlus /></button>
+          <button aria-label={t('Simpan proyek','Save project')} title={t('Simpan proyek (.lacikit) untuk dilanjutkan nanti','Save project (.lacikit) to continue later')} onclick={saveProject}><Save /></button>
         </div>
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div class="canvas-wrap" class:zoomed={!!zoom} bind:this={wrap} bind:clientWidth={cw} bind:clientHeight={ch}
@@ -912,6 +1014,7 @@
     {/if}
   {/if}
   {#if issue}<p role="alert">{limit ? t('Rentang halaman yang tersedia','Available pages')+' 1–'+limit : t('File gagal diproses. Periksa format dan ukuran.','Could not process file. Check format and dimensions.')}</p>{/if}
+  {#if projectFailed}<p role="alert">{t('Proyek tidak bisa dibuka. Pilih file .lacikit yang utuh.','Could not open the project. Choose an intact .lacikit file.')}</p>{/if}
   {#if imageFailed}<p role="alert">{t('Gambar tambahan gagal dibuka.','Could not open the added image.')}</p>{/if}
 </div>
 
@@ -964,6 +1067,11 @@
     </section>
   {:else if source}
     {#if crop}
+      {#if canvasColor && panel==='select'}
+        <section><h2>{t('Kanvas','Canvas')}</h2>
+          <label>{t('Warna latar','Background color')}<input type="color" value={canvasColor} onchange={e=>paintCanvas(e.currentTarget.value)}/></label>
+        </section>
+      {/if}
       {#if panel==='crop'}
         <section><h2>{t('Rasio','Aspect ratio')}</h2>
           <div class="grid">{#each aspects as [value,name]}<button class="secondary" aria-pressed={Math.abs(cropAspect-value)<1e-9} onclick={()=>aspectPreset(value)}>{name}</button>{/each}</div>
@@ -1121,6 +1229,9 @@
   .pair {display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
   .stat {grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-flow:column;grid-template-rows:auto auto}
   .stat dd {font-size:20px;font-weight:750;color:var(--ink);white-space:nowrap}
+  /* Tight group: three icons take the room two buttons did, so the bar does not wrap. */
+  .history {display:flex;gap:2px}
+  .history button {padding-inline:9px;min-width:0}
   .warn {background:#fff4d6;color:#6b4400;border:1px solid #f0d28a;border-radius:10px;padding:10px 12px}
   /* Room for the largest set of layer settings, so selecting and deselecting does not move what follows. */
   @media (min-width:1024px){ .layer-section {min-height:27rem} }

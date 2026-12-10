@@ -96,6 +96,18 @@
   let peak=$state([0,0]);
   let frame=0, stamps:number[]=[], lastStamp=-1, driftSamples:number[][]=[];
   const pad0=$derived(pads.find(p=>p.index===active) ?? pads[0]);
+  // Drift potential without pressing anything: whenever a stick has been still near the centre for a
+  // second, it is taken to be released, and where it rests shows how far it fails to return.
+  let rest=$state<(number|null)[]>([null,null]);
+  const still:{x:number;y:number;at:number}[]=[{x:9,y:9,at:0},{x:9,y:9,at:0}];
+  function watchRest(s:number,x:number,y:number,now:number){
+    const from=still[s], m=Math.hypot(x,y);
+    if(Math.hypot(x-from.x,y-from.y)>0.02 || m>=0.3){ still[s]={x,y,at:now}; return }
+    if(now-from.at>=1000 && m>(rest[s] ?? -1)) rest[s]=m;
+  }
+  // 0.03 is normal wear on a good stick; from 0.15 games move on their own.
+  const risk=(m:number)=>Math.round(Math.min(1,Math.max(0,(m-0.03)/0.12))*100);
+  const level=(m:number)=>m<0.05 ? t('rendah','low') : m<0.1 ? t('sedang','medium') : t('tinggi','high');
   function poll(){
     const list=Array.from(navigator.getGamepads?.() ?? []).filter((g):g is Gamepad=>!!g);
     pads=list.map(g=>({index:g.index,id:g.id,mapping:g.mapping,buttons:g.buttons.map(b=>({pressed:b.pressed,value:b.value})),axes:[...g.axes],timestamp:g.timestamp,vibration:!!g.vibrationActuator}));
@@ -111,6 +123,7 @@
         const x=g.axes[s*2] ?? 0, y=g.axes[s*2+1] ?? 0, m=Math.hypot(x,y);
         if(m>0.3){ const b=Math.floor(((Math.atan2(y,x)+Math.PI)/(2*Math.PI))*72)%72; if(m>circ[s][b]) circ[s][b]=Math.min(1.5,m) }
         if(drift.busy) (driftSamples[s] ??= []).push(m);
+        watchRest(s,x,y,now);
         const tr=trail[s]; if(!tr.length || Math.hypot(tr[tr.length-1][0]-x,tr[tr.length-1][1]-y)>0.004){ tr.push([x,y]); if(tr.length>48) tr.shift() } else if(tr.length) tr.shift();
       }
     }
@@ -120,7 +133,7 @@
     driftSamples=[]; drift={busy:true};
     setTimeout(()=>{ drift={busy:false,result:[0,1].map(s=>{ const a=driftSamples[s] ?? [0]; return {mean:a.reduce((x,y)=>x+y,0)/a.length,max:Math.max(...a)} })} },3000);
   }
-  function resetPad(){ testedBtn=[]; peak=[0,0]; drift={busy:false}; resetCirc() }
+  function resetPad(){ testedBtn=[]; peak=[0,0]; drift={busy:false}; rest=[null,null]; still.forEach(p=>p.x=9); resetCirc() }
   function resetCirc(){ circ=[new Array(72).fill(0),new Array(72).fill(0)] }
   const circError=(s:number)=>{ const v=circ[s].filter(x=>x>0); return v.length<36 ? null : v.reduce((a,x)=>a+Math.abs(x-1),0)/v.length*100 };
   const circPath=(s:number,r:number,cx:number,cy:number)=>{ const pts=circ[s].map((m,i)=>{ if(!m) return null; const a=(i+.5)/72*2*Math.PI-Math.PI; return `${(cx+Math.cos(a)*m*r).toFixed(1)},${(cy+Math.sin(a)*m*r).toFixed(1)}` }).filter(Boolean); return pts.length>2 ? 'M'+pts.join('L')+'Z' : '' };
@@ -321,6 +334,8 @@
               <span>X {x.toFixed(4)} · Y {y.toFixed(4)}</span>
               <span>{t('Jarak','Magnitude')} {Math.hypot(x,y).toFixed(3)} · {Math.round((Math.atan2(y,x)*180/Math.PI+360)%360)}°</span>
               <span>{t('Error circularity','Circularity error')}: {err===null ? t('putar stik penuh','rotate the stick fully') : err.toFixed(1)+'%'}</span>
+              <span class="risk" class:warn={(rest[s] ?? 0)>=0.1}>{t('Potensi drift','Drift potential')}: {rest[s]===null ? t('lepas stik 1 detik','release the stick for 1 s') : `${risk(rest[s]!)}% · ${level(rest[s]!)}`}</span>
+              <meter min="0" max="100" low="20" high="60" optimum="0" value={rest[s]===null ? 0 : risk(rest[s]!)} aria-label={t('Potensi drift','Drift potential')}></meter>
               {#if drift.result}{@const d=drift.result[s]}<span class:warn={d.max>deadzone}>{t('Drift','Drift')}: {t('rata2','avg')} {d.mean.toFixed(3)} · {t('maks','max')} {d.max.toFixed(3)} {d.max>deadzone ? t('— melewati deadzone','— beyond the deadzone') : '✓'}</span>{/if}
             </figcaption>
           </figure>
@@ -529,6 +544,7 @@
   .gp-sticks .trail {stroke:#7fb0ff}
   .gp-sticks .vec {stroke:#7fb0ff}
   .gp-sticks figcaption {color:#c5cde2}
+  .stick meter {width:100%;height:8px}
   .gp-sticks .warn {color:#ff8a8a;border-color:transparent !important}
   .gp-trig .trigs {display:grid;grid-template-columns:1fr 1fr;gap:0;padding:0}
   .tbar {display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto auto;gap:2px 10px;padding:14px 16px}

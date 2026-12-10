@@ -1,6 +1,6 @@
 <script lang="ts">
   import LayerCanvas from './LayerCanvas.svelte';
-  import { snap, type Gap, type Guide } from './snap';
+  import { snap, type Gap, type Guide, snapEdge } from './snap';
   import { bounds, font, hit, moved, resized, type Handle, type Kind, type Layer } from './annotate';
   // The drawing surface. Tool options, layer list and history live in the photo editor (Workspace).
   // Like a design canvas: click selects, drag moves, handles resize and rotate, and drawing tools hand back to selection.
@@ -96,7 +96,17 @@
         // Snap to upright within 3 degrees.
         if(Math.abs(Math.atan2(Math.sin(angle),Math.cos(angle)))<Math.PI/60) angle=0;
         next={...start,angle:angle||undefined};
-      } else next=resized(start,drag.mode!,x,y,fixed!==event.shiftKey);
+      } else {
+        // A free resize of an upright element sticks to the same lines as a move does.
+        const keep=fixed!==event.shiftKey;
+        let to={x,y,guides:[] as typeof guides};
+        if(!keep && !start.angle && start.kind!=='text' && !event.altKey){
+          const others=layers.filter(l=>l.id!==start.id && !l.hidden && l.kind!=='erase' && l.kind!=='brush').map(bounds);
+          to=snapEdge(x,y,drag.mode!,others,imageWidth,imageHeight,7*imageWidth/stage.getBoundingClientRect().width);
+        }
+        guides=to.guides; gaps=[];
+        next=resized(start,drag.mode!,to.x,to.y,keep);
+      }
       layers=layers.map(l=>l.id===start.id?next:l);
       return;
     }

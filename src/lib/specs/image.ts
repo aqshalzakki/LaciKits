@@ -1,4 +1,4 @@
-import type { Spec, Field, T } from './types.ts';
+import type { Spec, Field, T, RunCtx } from './types.ts';
 import { imageField, formatField, canvas, bitmap, draw, need, out, each, convolve, blur, luma, hexRgb, rgbHex, rgbHsl, hslRgb, cover, contain, wrap, sans, mono, stem, typeFor, ext, encode } from './_img.ts';
 
 type L = [string, string];
@@ -398,12 +398,53 @@ Object.assign(specs, {
   }),
 });
 // Solid-background remover: the key color is the median of the image border, then a flood fill from the edges.
-specs['remove-background'] = filter('no-bg', [range('tolerance', ['Toleransi', 'Tolerance'], 45, 5, 140), range('soft', ['Tepi halus', 'Soft edge'], 30, 0, 100)], (x, w, h, v) => {
-  const d = x.getImageData(0, 0, w, h).data, edge: number[][] = [];
-  for (let i = 0; i < w; i++) { edge.push([d[i * 4], d[i * 4 + 1], d[i * 4 + 2]], [d[((h - 1) * w + i) * 4], d[((h - 1) * w + i) * 4 + 1], d[((h - 1) * w + i) * 4 + 2]]) }
-  for (let j = 0; j < h; j++) { edge.push([d[j * w * 4], d[j * w * 4 + 1], d[j * w * 4 + 2]], [d[(j * w + w - 1) * 4], d[(j * w + w - 1) * 4 + 1], d[(j * w + w - 1) * 4 + 2]]) }
-  const med = (c: number) => edge.map(e => e[c]).sort((a, b) => a - b)[edge.length >> 1];
-  chroma(x, w, h, [med(0), med(1), med(2)], +v.tolerance, +v.soft, true);
-});
+// The mask comes from a model in a worker (rembg.worker.ts); here it becomes the picture's transparency.
+async function aiCut(x: OffscreenCanvasRenderingContext2D, w: number, h: number, t: T, ctx?: RunCtx) {
+  const [small, sx] = canvas(320, 320);
+  sx.drawImage(x.canvas, 0, 0, 320, 320);
+  const worker = new Worker(new URL('../rembg.worker.ts', import.meta.url), { type: 'module' });
+  const failed = () => new Error(t('Model AI gagal dijalankan. Periksa koneksi (unduhan pertama 43 MB) atau pakai mode Warna polos.', 'The AI model could not run. Check your connection (the first download is 43 MB) or use the Solid color mode.'));
+  try {
+    const mask = await new Promise<Uint8ClampedArray>((resolve, reject) => {
+      ctx?.signal.addEventListener('abort', () => reject(new Error('cancelled')), { once: true });
+      worker.onerror = () => reject(failed());
+      worker.onmessage = ({ data }) => {
+        if (data.progress !== undefined) ctx?.progress(data.progress * 0.8);
+        else if (data.mask) resolve(data.mask);
+        else reject(failed());
+      };
+      worker.postMessage({ pixels: sx.getImageData(0, 0, 320, 320).data });
+    });
+    const image = sx.createImageData(320, 320);
+    mask.forEach((a, i) => { image.data[i * 4 + 3] = a });
+    sx.putImageData(image, 0, 0);
+    x.globalCompositeOperation = 'destination-in';
+    x.imageSmoothingQuality = 'high';
+    x.drawImage(small, 0, 0, w, h);
+    x.globalCompositeOperation = 'source-over';
+  } finally { worker.terminate(); small.width = 0 }
+}
+const colorOnly: [string, string[]] = ['mode', ['color']];
+specs['remove-background'] = {
+  browser: true, manual: true, button: ['Hapus latar', 'Remove background'],
+  fields: [imageField(),
+    { id: 'mode', label: ['Cara', 'Method'], kind: 'seg', value: 'ai', options: [['ai', ['AI (foto)', 'AI (photos)']], ['color', ['Warna polos', 'Solid color']]] },
+    { ...range('tolerance', ['Toleransi', 'Tolerance'], 45, 5, 140), when: colorOnly }, { ...range('soft', ['Tepi halus', 'Soft edge'], 30, 0, 100), when: colorOnly }, formatField],
+  run: async (v, t, ctx) => {
+    if (!need(v.files, t)) return '';
+    const [c, x] = await draw(v.files[0], t), w = c.width, h = c.height;
+    if (v.mode === 'color') {
+      const d = x.getImageData(0, 0, w, h).data, edge: number[][] = [];
+      for (let i = 0; i < w; i++) { edge.push([d[i * 4], d[i * 4 + 1], d[i * 4 + 2]], [d[((h - 1) * w + i) * 4], d[((h - 1) * w + i) * 4 + 1], d[((h - 1) * w + i) * 4 + 2]]) }
+      for (let j = 0; j < h; j++) { edge.push([d[j * w * 4], d[j * w * 4 + 1], d[j * w * 4 + 2]], [d[(j * w + w - 1) * 4], d[(j * w + w - 1) * 4 + 1], d[(j * w + w - 1) * 4 + 2]]) }
+      const med = (n: number) => edge.map(e => e[n]).sort((a, b) => a - b)[edge.length >> 1];
+      chroma(x, w, h, [med(0), med(1), med(2)], +v.tolerance, +v.soft, true);
+    } else await aiCut(x, w, h, t, ctx);
+    // JPEG cannot hold transparency, so "Original" means PNG here unless the source is WebP.
+    const format = v.format === 'auto' && v.files[0].type === 'image/jpeg' ? 'png' : v.format;
+    return { output: [await out(c, v.files[0], 'no-bg', format)], rows: [[['Ukuran', 'Size'], `${w} × ${h}`]],
+      ...(v.mode === 'color' ? {} : { note: ['Diproses di perangkat ini. Model 43 MB diunduh sekali, lalu bisa dipakai offline.', 'Processed on this device. The 43 MB model downloads once, then works offline.'] as [string, string] }) };
+  },
+};
 specs['image-palette'] = specs['color-extractor'];
 export default specs;

@@ -1,0 +1,23 @@
+name: check
+on:
+  push:
+  pull_request:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: node .analysis/specs.test.mjs
+      - run: node .analysis/catalog-check.mjs
+      - run: node .analysis/audio.test.mjs
+      - run: node .analysis/snap.test.mjs
+      - run: node .analysis/project.test.mjs
+      - run: node .analysis/json-views.test.mjs
+      - run: pnpm build

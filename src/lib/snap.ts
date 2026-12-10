@@ -43,3 +43,17 @@ export function snap(box: Box, others: Box[], width: number, height: number, tol
   }
   return { dx: shift.x, dy: shift.y, guides, gaps };
 }
+
+/** While resizing: pulls the dragged edge (the pointer) onto a line of the canvas or of another element. */
+export function snapEdge(x: number, y: number, handle: string, others: Box[], width: number, height: number, tolerance: number) {
+  const guides: Guide[] = [], at = { x, y };
+  for (const axis of ['x', 'y'] as const) {
+    if (!(axis === 'x' ? /[ew]/ : /[ns]/).test(handle)) continue;
+    const size = axis === 'x' ? 'w' : 'h', full = axis === 'x' ? width : height;
+    let best: number | undefined;
+    for (const line of [0, full / 2, full, ...others.flatMap(o => [o[axis], o[axis] + o[size] / 2, o[axis] + o[size]])])
+      if (Math.abs(line - at[axis]) <= tolerance && (best === undefined || Math.abs(line - at[axis]) < Math.abs(best - at[axis]))) best = line;
+    if (best !== undefined) { at[axis] = best; guides.push({ axis, at: best }) }
+  }
+  return { ...at, guides };
+}

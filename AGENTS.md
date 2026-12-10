@@ -79,9 +79,17 @@ Postman CLI is installed on this device, and can be used for API Engineering wor
 
 `Studio.svelte` picks a canvas size and a template (`design-templates.ts`, our own layouts built from editor layers), then opens the Photo Editor on a blank canvas. Nothing is saved to storage. Check with `node .analysis/studio.cjs`.
 
+## Projects, passwords, background removal, updates
+
+- `src/lib/project.ts` reads and writes `.lacikit` project files (a download the user keeps; nothing in browser storage). Its parser treats the file as untrusted.
+- `pdf-protect` and `pdf-unlock` use `@cantoo/pdf-lib` (AES-256); every other PDF tool stays on `pdf-lib`.
+- `src/lib/rembg.worker.ts` removes backgrounds with onnxruntime-web and `static/models/silueta.onnx` (a reduced U²-Net from the rembg releases; see the README note on its license; the meta CSP does not apply inside this module worker, so a CSP response header would need `wasm-unsafe-eval`). The service worker keeps `.onnx` and `.wasm` out of the install and caches them in `models-v1` on first use.
+- `src/lib/Update.svelte` offers to switch when a new service worker is waiting.
+- Checks: `node .analysis/project.cjs`, `pdf-password.cjs`, `rembg.cjs`, `ws-jobs.cjs`, `update.cjs`, `update-tabs.cjs <old build> <new build>`. CI (`.github/workflows/check.yml`) runs `pnpm check`, the Node tests and `pnpm build`; only those Node tests are committed from `.analysis/`.
+
 ## Background runs and layout
 
-- `src/lib/jobs.svelte.ts` holds file and button-driven spec runs so they survive navigation; `JobTray.svelte` shows them. A tool supports pause by calling `ctx.onPause`. Image and PDF runs in `Workspace.svelte` are not in the tray yet.
+- `src/lib/jobs.svelte.ts` holds file and button-driven spec runs so they survive navigation; `JobTray.svelte` shows them. A tool supports pause by calling `ctx.onPause`. Batch image conversion and PDF runs in `Workspace.svelte` use the same store.
 - Checks: `node .analysis/jobs.cjs` (background runs), `editor.cjs` (text boxes, copy and paste), `jumps.cjs` (nothing moves or resizes while working).
 
 ## Spec engine checks
