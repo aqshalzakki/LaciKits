@@ -251,7 +251,8 @@ main {view-transition-name:content}
   .bar .mobile {display:flex}
 }
 @media(max-width:1023px) {
-  .tool {height:auto;min-height:100dvh;grid-template-columns:minmax(0,1fr);grid-template-rows:none;
+  /* Only the stage takes spare height, so the bars keep their size however short the content is. */
+  .tool {height:auto;min-height:100dvh;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto 1fr auto auto;
     grid-template-areas:"bar" "actions" "stage" "status" "foot"}
   .tool-actions {justify-content:start;min-height:0}
   .stage {overflow:visible}
@@ -315,3 +316,11 @@ main {view-transition-name:content}
 .settings-panel .option small {margin-left:auto}
 .settings-panel .note {display:flex;gap:8px;align-items:flex-start;font-size:13px;margin:4px 0 0}
 .settings-panel .note svg {flex:none;width:16px;height:16px;margin-top:2px}
+
+/* Keep room for the scrollbar, so content that grows or shrinks never shifts the panel sideways. */
+.tool .inspector, .tool .stage:not(.editing) {scrollbar-gutter:stable}
+
+/* Live counts keep one line each, so growing numbers do not push the controls below. */
+.inspector .facts dd {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.inspector .summary {min-height:3em}
+html {scrollbar-gutter:stable}

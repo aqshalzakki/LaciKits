@@ -874,7 +874,7 @@
           <button aria-label={t('Tambah lapisan gambar','Add image layer')} title={t('Tambah lapisan gambar','Add image layer')} onclick={()=>layerPicker.click()}><ImagePlus /></button>
         </div>
         <!-- svelte-ignore a11y_no_static_element_interactions -->
-        <div class="canvas-wrap" bind:this={wrap} bind:clientWidth={cw} bind:clientHeight={ch}
+        <div class="canvas-wrap" class:zoomed={!!zoom} bind:this={wrap} bind:clientWidth={cw} bind:clientHeight={ch}
           onpointerdowncapture={panStart} onpointermove={panMove} onpointerup={()=>pan=undefined} onpointercancel={()=>pan=undefined}>
           <div class="canvas-inner">
             {#if panel==='crop'}
@@ -1106,7 +1106,9 @@
   .editor {display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;flex:1;min-height:0;min-width:0}
   .rail {grid-row:1/3;display:flex;flex-direction:column;gap:2px;padding:8px 6px;border-right:1px solid var(--line);overflow:auto;background:var(--soft)}
   .rail button[aria-pressed=true],.zoombar [aria-pressed=true] {background:var(--ink);color:var(--bg)}
-  .canvas-wrap {overflow:auto;display:flex;min-height:0;min-width:0;padding:12px;background:repeating-conic-gradient(var(--soft) 0 25%,var(--bg) 0 50%) 0 0/20px 20px}
+  /* Fit-to-screen never scrolls: a scrollbar popping up (a handle or text past the edge) would resize the picture. */
+  .canvas-wrap.zoomed {overflow:auto;scrollbar-gutter:stable}
+  .canvas-wrap {overflow:hidden;display:flex;min-height:0;min-width:0;padding:12px;background:repeating-conic-gradient(var(--soft) 0 25%,var(--bg) 0 50%) 0 0/20px 20px}
   .canvas-inner {margin:auto;display:flex;flex-direction:column}
   .zoombar {display:flex;align-items:center;gap:2px;padding:4px 8px;border-top:1px solid var(--line);flex-wrap:wrap}
   .zoombar button {font-size:13px;font-weight:600;padding:0 8px;min-width:40px}

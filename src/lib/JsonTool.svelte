@@ -122,16 +122,15 @@
 
 <aside class="inspector" aria-label={t('Detail','Details')}>
   <section><h2>{t('Dokumen','Document')}</h2>
-    {#if doc}
+    <!-- Rows are always there, so the settings below do not move while typing. -->
       <dl class="facts plain">
-        <dt>{t('Ukuran','Size')}</dt><dd>{bytes(size)}</dd>
-        <dt>{t('Kedalaman','Depth')}</dt><dd>{doc.depth}</dd>
-        <dt>{t('Kunci','Keys')}</dt><dd>{doc.keys} · {doc.unique} {t('unik','unique')}</dd>
-        <dt>{t('Objek','Objects')}</dt><dd>{doc.objects}</dd>
-        <dt>Array</dt><dd>{doc.arrays}</dd>
-        <dt>{t('Nilai','Values')}</dt><dd>{doc.values}</dd>
+        <dt>{t('Ukuran','Size')}</dt><dd>{doc ? bytes(size) : '—'}</dd>
+        <dt>{t('Kedalaman','Depth')}</dt><dd>{doc?.depth ?? '—'}</dd>
+        <dt>{t('Kunci','Keys')}</dt><dd>{doc ? doc.keys+' · '+doc.unique+' '+t('unik','unique') : '—'}</dd>
+        <dt>{t('Objek','Objects')}</dt><dd>{doc?.objects ?? '—'}</dd>
+        <dt>Array</dt><dd>{doc?.arrays ?? '—'}</dd>
+        <dt>{t('Nilai','Values')}</dt><dd>{doc?.values ?? '—'}</dd>
       </dl>
-    {:else}<p>{t('Belum ada dokumen.','No document yet.')}</p>{/if}
   </section>
   <section><h2>{t('Format','Formatting')}</h2>
     <Seg legend={t('Indentasi','Indentation')} options={[[2,t('2 spasi','2 spaces')],[4,t('4 spasi','4 spaces')],['\t','Tab']]} bind:value={indent}/>
@@ -159,6 +158,10 @@
   .tree,.view,.json > p,.table-wrap {margin:0;padding:14px 16px;overflow:auto;flex:1}
   .view {white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.6 monospace}
   .json > p {flex:none}
+  .json {position:relative}
+  /* The error floats over the bottom of the editor instead of shrinking it. */
+  .json > p[role=alert] {position:absolute;left:12px;right:12px;bottom:12px;z-index:2;max-height:40%;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 20px #0002}
+  .json .gutter {min-width:5ch}
   table {border-collapse:collapse;font-size:14px}
   th,td {border:1px solid var(--line);padding:6px 10px;text-align:left;white-space:nowrap;max-width:360px;overflow:hidden;text-overflow:ellipsis}
   th {background:var(--soft);position:sticky;top:0}

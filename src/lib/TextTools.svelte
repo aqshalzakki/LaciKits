@@ -392,7 +392,7 @@
       <dt>{t('Kata unik','Unique words')}</dt><dd>{stats.unique}</dd>
       <dt>Bytes (UTF-8)</dt><dd>{new Blob([input]).size}</dd>
     </dl>
-    <p>{stats.sentences} {t('kalimat','sentences')} · {stats.paragraphs} {t('paragraf','paragraphs')} · {stats.unique} {t('kata unik','unique words')}</p>
+    <p class="summary">{stats.sentences} {t('kalimat','sentences')} · {stats.paragraphs} {t('paragraf','paragraphs')} · {stats.unique} {t('kata unik','unique words')}</p>
   </section>
   <section><h2>{t('Keterbacaan','Readability')}</h2>
     <dl class="facts plain">
@@ -400,7 +400,7 @@
       <dt>{t('Waktu bicara','Speaking time')}</dt><dd>{stats.speaking}</dd>
       <dt>{t('Rata-rata kalimat','Avg sentence')}</dt><dd>{stats.sentence} {t('kata','words')}</dd>
       <dt>{t('Rata-rata kata','Avg word')}</dt><dd>{stats.word} {t('huruf','chars')}</dd>
-      {#if stats.longest}<dt>{t('Kata terpanjang','Longest word')}</dt><dd>{stats.longest}</dd>{/if}
+      <dt>{t('Kata terpanjang','Longest word')}</dt><dd>{stats.longest || '-'}</dd>
     </dl>
     <label>{t('Kecepatan baca (kata/menit)','Reading speed (words/min)')}<input type="number" min="50" max="1000" bind:value={wpm}/></label>
   </section>
