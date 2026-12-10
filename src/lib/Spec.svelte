@@ -3,6 +3,7 @@
   import Copy from './Copy.svelte';
   import Seg from './Seg.svelte';
   import SendTo from './SendTo.svelte';
+  import { jobs, type Job } from './jobs.svelte';
   import { save } from './save';
   import { zip } from './zip';
   import type { Spec, Field, Result } from './specs/types';
@@ -40,14 +41,28 @@
     try {
       const loaded=(await loaders[`./specs/${module}.ts`]()).default[slug];
       values=defaults(loaded);
+      const kept=jobs.attach(slug);
+      if(kept){ values={...values,...kept.values}; job=kept; restored=!loaded.manual; cancel=()=>jobs.cancel(kept) }
       spec=loaded;
       const area=loaded.fields.find(f=>f.kind==='area'), file=loaded.fields.find(f=>f.kind==='file');
-      if(files[0] && file) values[file.id]=file.multiple ? files : files.slice(0,1);
+      if(kept) { /* the earlier run already holds its input */ }
+      else if(files[0] && file) values[file.id]=file.multiple ? files : files.slice(0,1);
       else if(files[0] && area) values[area.id]=await files[0].text();
       if(loaded.every) clock=setInterval(()=>seed++,loaded.every);
     } catch {loadFailed=true}
   });
-  onDestroy(()=>clearInterval(clock));
+  // File and button-driven runs live in the job store, so they survive leaving the page.
+  let job=$state.raw<Job>();
+  let leaving=false, restored=false;
+  onDestroy(()=>{ leaving=true; clearInterval(clock); if(job) jobs.detach(job) });
+  $effect(()=>{
+    if(!job) return;
+    const status=job.status;
+    busy=status==='running' || status==='paused';
+    progress=busy ? job.progress : null;
+    if(status==='done'){ out=job.out!; failed='' }
+    else if(status==='failed'){ out={}; failed=job.error! }
+  });
   $effect(()=>{
     if(!spec) return;
     const s=spec, current=++run, manual=!!s.manual;
@@ -58,9 +73,18 @@
     const v=manual ? untrack(()=>$state.snapshot(values)) : $state.snapshot(values), ctrl=new AbortController();
     // Newer input wins: results of an older run are dropped. File tools wait for slider drags to settle.
     const delay=manual ? 0 : s.fields.some(f=>f.kind==='file') ? 150 : 0;
+    // Returning to a running or finished job: show it instead of starting over.
+    if(restored){ restored=false; return }
     cancel=()=>ctrl.abort();
     const timer=setTimeout(()=>{
       if(current!==run) return;
+      const background=manual || s.fields.some(f=>f.kind==='file' && v[f.id]?.length);
+      if(background){
+        const started=jobs.start(slug,v,ctx=>s.run(v,t,ctx),{cancelled:t('Dibatalkan.','Cancelled.'),invalid:t('Input tidak valid.','Invalid input.')});
+        job=started; cancel=()=>jobs.cancel(started);
+        return;
+      }
+      if(job){ jobs.drop(job); job=undefined }
       busy=delay>0 || manual; progress=manual ? 0 : null;
       Promise.resolve().then(()=>s.run(v,t,{progress:x=>{ if(current===run) progress=x },signal:ctrl.signal})).then(r=>{
         if(current!==run) return;
@@ -74,7 +98,7 @@
         busy=false; progress=null;
       });
     },delay);
-    return ()=>{ clearTimeout(timer); ctrl.abort() };
+    return ()=>{ clearTimeout(timer); if(!leaving) ctrl.abort() };
   });
   $effect(()=>{
     const list=(out.output ?? []).map(f=>URL.createObjectURL(f.blob));
@@ -138,6 +162,7 @@
   </div>
 {/snippet}
 
+<svelte:window onpaste={e=>{ const list=e.clipboardData?.files; if(fileField && list?.length){ e.preventDefault(); take(list) } }}/>
 <input hidden type="file" class="spec-picker" bind:this={picker} accept={fileField?.accept} multiple={fileField?.multiple || fileField?.directory} {...(fileField?.directory ? {webkitdirectory:true} : {})} onchange={opened}/>
 <div class="tool-actions">
   {#if spec?.button}<button class="primary" disabled={busy && !!spec.manual} onclick={()=>seed++}><RefreshCw />{label(spec.button)}</button>{/if}

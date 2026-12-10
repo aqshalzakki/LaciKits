@@ -1,6 +1,6 @@
 # LaciKit
 
-A browser toolbox with 540 tools for images, PDF, audio and video, developer tasks, text, data, design, business documents and everyday utilities. Everything runs in your browser. Files and text are never uploaded.
+A browser toolbox with 541 tools for images, PDF, audio and video, developer tasks, text, data, design, business documents and everyday utilities. Everything runs in your browser. Files and text are never uploaded.
 
 **Live:** https://lacikit.vercel.app · Indonesian (default) and English
 
@@ -8,12 +8,15 @@ A browser toolbox with 540 tools for images, PDF, audio and video, developer tas
 
 | Area | Examples |
 |---|---|
+| Design Studio | Posters, stories, posts and slides from a blank canvas or a template, with editable text, shapes and images |
 | Images (87) | Photo Editor with crop, adjust, filters, text, shapes and layers · compress, resize, convert · batch tools · mockups · social image sizes |
 | PDF (55) | Merge, split, rotate, organize · compress · page numbers, watermark, redact, compare · PDF to images and text · text, Markdown, DOCX and PPTX to PDF |
 | Media (39) | Audio trim, speed, pitch, convert · video trim, crop, resize, compress, convert · webcam, screen and voice recorders |
 | Developer, Text, Data | JSON formatter with tree, table and schema views · CSV tools · regex tester · encoders · diff · Markdown |
 | Utilities | Unit and finance calculators · QR generator and scanner · stopwatch, timer, pomodoro · keyboard, mouse and gamepad testers |
 | Business, Design, Security, Files, Social | Invoices and receipts · CSS and SVG generators · hashes and encryption · ZIP and file inspectors · social image makers |
+
+Long file jobs keep running while you use other tools, with progress, pause and cancel in a floating tray. The Photo Editor has in-place text boxes and clipboard copy and paste.
 
 Results can go straight to the next tool with **Continue with…**, without downloading first. LaciKit is installable (PWA) and works offline after the first visit.
 

@@ -528,6 +528,7 @@ const specTools: Tool[] = [
   spec('files')('batch-rename', 'files', ['Ganti Nama Massal', 'Batch Rename'], ['Pola nama, nomor, cari-ganti', 'Patterns, numbering, find and replace']),
   spec('files')('encrypt-file', 'security', ['Enkripsi File', 'Encrypt File'], ['Kunci file dengan kata sandi', 'Lock a file with a password']),
   spec('files')('decrypt-file', 'security', ['Dekripsi File', 'Decrypt File'], ['Buka file .laci', 'Open a .laci file']),
+  more('design-studio', 'design', ['Studio Desain', 'Design Studio'], ['Buat poster, story, dan postingan dari kanvas kosong', 'Make posters, stories and posts from a blank canvas'], { host: 'studio' }),
   more('keyboard-tester', 'utilities', ['Tes Keyboard', 'Keyboard Tester'], ['Cek setiap tombol, chatter, rollover', 'Check every key, chatter, rollover'], { host: 'devices' }),
   more('gamepad-tester', 'utilities', ['Tes Controller', 'Gamepad Tester'], ['Tombol, stik, drift, getar, polling', 'Buttons, sticks, drift, rumble, polling'], { host: 'devices' }),
   more('mouse-tester', 'utilities', ['Tes Mouse', 'Mouse Tester'], ['Klik, double-click, scroll, polling rate', 'Clicks, double-clicks, scroll, polling rate'], { host: 'devices' }),
@@ -660,7 +661,7 @@ const popular: Record<string, string[]> = {
   pdf: ['pdf-merge', 'pdf-split', 'pdf-compress', 'pdf-rotate', 'pdf-to-jpg'],
   developer: ['base64', 'uuid-generator', 'regex-tester', 'url-encode', 'timestamp-converter'],
   text: ['word-counter', 'case-converter', 'text-diff', 'markdown-editor'],
-  design: ['css-shadow', 'image-palette', 'aspect-ratio', 'px-to-rem'],
+  design: ['design-studio', 'css-shadow', 'image-palette', 'aspect-ratio', 'px-to-rem'],
   utilities: ['unit-converter', 'qr-generator', 'scientific-calculator', 'percentage-calculator'],
   data: ['json-formatter', 'csv-studio', 'csv-to-json', 'json-to-csv'],
   security: ['password-generator', 'file-hash', 'encrypt-text', 'jwt-inspect'],
@@ -691,6 +692,7 @@ export const blurbs: Record<string, Pair> = {
 
 // Extra search words (Indonesian and English synonyms) so people find a tool by what they call it.
 export const aliases: Record<string, string> = {
+  'design-studio': 'canva desain poster story flyer banner thumbnail template undangan konten feed instagram presentasi slide',
   'gamepad-tester': 'joystick controller stik analog gamepad ps4 ps5 xbox switch pro dualsense dualshock drift stick kontroler game',
   'keyboard-tester': 'keyboard papan ketik tes tombol ghosting rollover chatter key',
   'mouse-tester': 'mouse tikus klik dobel scroll polling rate',

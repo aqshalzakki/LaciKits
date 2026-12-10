@@ -106,7 +106,9 @@
 </div>
 
 <style>
-  .instructions {font-size:.9rem;margin:0 0 8px;text-align:center}
+  /* Fixed height for every tool, so a longer or shorter hint never moves the picture. */
+  .instructions {font-size:.9rem;line-height:1.4;height:2.8em;overflow:auto;display:grid;align-content:center;margin:0 0 8px;text-align:center}
+  @media (max-width:640px){ .instructions {height:5.6em} }
   .crop-stage {position:relative;margin-inline:auto;overflow:hidden;border-radius:12px;user-select:none;touch-action:none;cursor:crosshair;overflow-anchor:none;flex-shrink:0}
   img {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;-webkit-user-drag:none}
   .selection {position:absolute;box-shadow:0 0 0 200vmax #090e20a8;outline:1px solid white;outline-offset:-1px}

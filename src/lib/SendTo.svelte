@@ -3,7 +3,7 @@
   import { page } from '$app/state';
   import { nextTools } from './catalog';
   // "Continue with…": hands a result straight to another tool, in memory, without downloading it first.
-  let {items,from,t}: {items:{name:string;blob?:Blob;url?:string}[];from:string;t:(id:string,en:string)=>string}=$props();
+  let {items,from,t,disabled=false}: {items:{name:string;blob?:Blob;url?:string}[];from:string;t:(id:string,en:string)=>string;disabled?:boolean}=$props();
   const send=getContext<(files:File[],slug:string)=>void>('send');
   const i=$derived(page.url.pathname.startsWith('/en')?1:0);
   const targets=$derived(nextTools(items.map(f=>({name:f.name,type:f.blob?.type ?? ''})),from));
@@ -23,7 +23,7 @@
 </script>
 
 {#if targets.length}
-  <select class="send-to" aria-label={t('Lanjutkan ke alat lain','Continue with another tool')} disabled={busy} onchange={go}>
+  <select class="send-to" aria-label={t('Lanjutkan ke alat lain','Continue with another tool')} disabled={busy || disabled} onchange={go}>
     <option value="">{t('Lanjutkan ke…','Continue with…')}</option>
     {#each targets as tool}<option value={tool.slug}>{tool.name[i]}</option>{/each}
   </select>

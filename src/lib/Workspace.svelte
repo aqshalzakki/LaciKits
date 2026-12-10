@@ -1,3 +1,7 @@
+<script module lang="ts">
+  // Kept while the app is open, so a layer copied from one picture can be pasted onto another.
+  let layerClipboard: import('./annotate').Layer | undefined;
+</script>
 <script lang="ts">
   import SendTo from './SendTo.svelte';
   import { onDestroy, onMount, tick, untrack } from 'svelte';
@@ -6,7 +10,7 @@
   import Annotator from './Annotator.svelte';
   import LayerCanvas from './LayerCanvas.svelte';
   import Seg from './Seg.svelte';
-  import { drawLayers, transformLayers, type Kind, type Layer } from './annotate';
+  import { bounds, drawLayers, transformLayers, type Kind, type Layer } from './annotate';
   import { fitCrop } from './crop-ratio';
   import { parsePages, pageList } from './pages';
   import { FolderOpen, Download, ArrowUp, ArrowDown, GripVertical, X, RotateCcw, RotateCw, FlipHorizontal2, FlipVertical2,
@@ -16,6 +20,7 @@
   let {slug, files, preset={}, t}: {slug:string; files:File[]; preset?:Record<string,unknown>; t:(id:string,en:string)=>string} = $props();
   // Starting settings for tools that reuse this component (catalog presets); read once, since the page remounts per tool.
   const init=untrack(()=>preset) as Record<string,any>;
+  let startLayers:import('./annotate').Layer[]=init.layers ?? [];
   const image = $derived(slug.startsWith('image-'));
   const pdf = $derived(slug.startsWith('pdf-') || slug==='images-to-pdf');
   const multiple = $derived(slug==='images-to-pdf' || slug==='pdf-merge' || slug==='image-convert');
@@ -73,7 +78,7 @@
   let color=$state('#e11d48');
   let stroke=$state(6);
   let fillShape=$state(false);
-  let label=$state('');
+  let editing=$state<number>();
   let selected=$state<number>();
   const active=$derived(layers.find(layer=>layer.id===selected));
   let borderWidth=$state(0);
@@ -94,7 +99,8 @@
   let layerPicker: HTMLInputElement;
   let imageFailed=$state(false);
   const displayWidth=$derived(Math.max(1,Math.round(zoom ? imageWidth*zoom :
-    Math.min(cw-32,(ch-60)*imageWidth/imageHeight,imageWidth*2))));
+    // The height left after the padding and the fixed hint above the picture (taller on narrow screens).
+    Math.min(cw-32,(ch-(cw<640?114:76))*imageWidth/imageHeight,imageWidth*2))));
   const tones: [keyof typeof neutral,string,string,number,number][] = [['brightness','Kecerahan','Brightness',0,200],
     ['contrast','Kontras','Contrast',0,200],['saturation','Saturasi','Saturation',0,200],['warmth','Kehangatan','Warmth',-100,100],['sepia','Sepia','Sepia',0,100]];
   const filters:[string,string,Partial<typeof neutral>][]=[['Asli','Original',{}],['Mono','Mono',{saturation:0}],['Noir','Noir',{saturation:0,contrast:145,brightness:95}],
@@ -262,6 +268,7 @@
     source='';
     items=[];
     inspectPages();
+    init.onClose?.();
   }
   async function load(newFiles:File[]) {
     if (!newFiles.length) return;
@@ -292,7 +299,9 @@
       working?.close();
       working=undefined;
       closeLayers();
-      layers=[];
+      // The Design Studio starts with template layers; a file opened later starts clean.
+      layers=startLayers;
+      startLayers=[];
       past=future=[];
       stale=false;
       selected=undefined;
@@ -302,13 +311,14 @@
       flipX=flipY=false;
       tone={...neutral};
       borderWidth=radius=0;
-      if(crop){
+      if(crop && !init.fullFrame){
         width=Math.max(1,Math.round(width*.8));
         height=Math.max(1,Math.round(height*.8));
         x=Math.floor((imageWidth-width)/2);
         y=Math.floor((imageHeight-height)/2);
         committed=snap();
       }
+      if(crop && init.fullFrame) committed=snap();
       bitmap.close();
     } catch {if(id===version) issue=true; return}
     source = URL.createObjectURL(items[0]);
@@ -662,19 +672,16 @@
     if(final) commitLayers(layers); else compress();
   }
   const nextId=()=>Math.max(0,...layers.map(l=>l.id))+1;
-  function addText() {
-    if(!label.trim()) return;
-    const id=nextId();
-    commitLayers([...layers,{id,kind:'text',x1:Math.round(imageWidth*.1),y1:Math.round(imageHeight*.1),x2:0,y2:0,color,size:Math.max(12,stroke*4),text:label}]);
+  // A new text box in the middle of the picture; with edit=true it opens ready for typing.
+  function addText(value=t('Ketik teks','Type your text'), edit=true) {
+    const id=nextId(), size=Math.max(12,Math.round(imageWidth/16));
+    const layer:Layer={id,kind:'text',x1:0,y1:0,x2:0,y2:0,color,size,text:value};
+    const b=bounds(layer);
+    layer.x1=layer.x2=Math.round((imageWidth-b.w)/2); layer.y1=layer.y2=Math.round((imageHeight-b.h)/2);
+    commitLayers([...layers,layer]);
     selected=id;
+    editing=edit?id:undefined;
     panel='select';
-  }
-  async function editText() {
-    panel='select';
-    await tick();
-    const field=document.getElementById('layer-text') as HTMLInputElement|null;
-    field?.focus();
-    field?.select();
   }
   async function addImage(file:File|undefined) {
     imageFailed=false;
@@ -700,10 +707,43 @@
     const typing=event.target instanceof HTMLElement && event.target.closest('input,textarea,select,[contenteditable]');
     if(event.key===' ' && !typing) space=event.type==='keydown';
     if(event.type!=='keydown' || !crop || !source || typing) return;
+    if((event.ctrlKey || event.metaKey) && event.key.toLowerCase()==='d' && active){ event.preventDefault(); duplicate(active); return }
     if((event.ctrlKey || event.metaKey) && ['z','y'].includes(event.key.toLowerCase())){
       event.preventDefault();
       if(event.key.toLowerCase()==='y' || event.shiftKey) redo(); else undo();
     }
+  }
+  // Copy, cut and paste of layers (and of pictures or text from other apps) through the real clipboard.
+  const MARK='application/x-lacikit-layer';
+  const inField=(event:Event)=>event.target instanceof HTMLElement && !!event.target.closest('input:not([type=range],[type=checkbox],[type=radio],[type=color]),textarea,[contenteditable]');
+  async function copyLayer(event:ClipboardEvent, cut=false) {
+    if(!crop || !source || !active || inField(event) || window.getSelection()?.toString()) return;
+    event.preventDefault();
+    event.clipboardData?.setData(MARK,'1');
+    event.clipboardData?.setData('text/plain',active.text ?? '');
+    const layer={...active};
+    if(cut){ selected=undefined; commitLayers(layers.filter(l=>l.id!==layer.id)) }
+    // Own copy of the picture: the editor closes its bitmaps when it is left.
+    layerClipboard={...layer, image:layer.image && await createImageBitmap(layer.image)};
+  }
+  async function duplicate(from:Layer) {
+    const step=Math.max(4,Math.round(imageWidth*.03)), id=nextId();
+    const copy={...from, id, x1:from.x1+step, y1:from.y1+step, x2:from.x2+step, y2:from.y2+step, points:from.points?.map(v=>v+step), image:from.image && await createImageBitmap(from.image), hidden:false};
+    commitLayers([...layers,copy]); selected=id; panel='select';
+    return copy;
+  }
+  async function paste(event:ClipboardEvent) {
+    if(inField(event)) return;
+    const data=event.clipboardData, files=Array.from(data?.files ?? []).filter(f=>f.type.startsWith('image/') || (pdf && f.type==='application/pdf'));
+    if(!source || !crop){
+      // Without an editor open, a pasted file is opened like a picked one.
+      if(files.length && !items.length){ event.preventDefault(); appending=false; load(files) }
+      return;
+    }
+    const text=data?.getData('text/plain');
+    if(data?.types.includes(MARK) && layerClipboard){ event.preventDefault(); const copy=await duplicate(layerClipboard); layerClipboard={...copy, image:copy.image && await createImageBitmap(copy.image)} }
+    else if(files[0]){ event.preventDefault(); addImage(files[0]) }
+    else if(text?.trim()){ event.preventDefault(); addText(text,false) }
   }
   // Hold Space and drag to pan a zoomed image; the capture phase keeps the crop box and canvas from seeing the drag.
   function panStart(event:PointerEvent) {
@@ -724,7 +764,7 @@
   const fitScale=$derived(imageWidth ? displayWidth/imageWidth : 1);
   const scaled=(v:number,full:number)=>percent ? Math.round(v/full*1000)/10 : v;
 </script>
-<svelte:window onkeydown={keys} onkeyup={keys} />
+<svelte:window onkeydown={keys} onkeyup={keys} oncopy={e=>copyLayer(e)} oncut={e=>copyLayer(e,true)} onpaste={paste} />
 {#snippet outputSettings(changed:()=>void)}
   <section><h2>{t('Pengaturan','Settings')}</h2>
     <Seg legend="Format" options={formats} bind:value={format} change={changed}/>
@@ -737,7 +777,7 @@
   </section>
 {/snippet}
 {#snippet resultSection()}
-  {#if items.length===1}
+  {#if items.length===1 && !init.fullFrame}
     <!-- Always rendered with the same rows, so the panel does not shift while a result is computed. -->
     <section><h2>{t('Hasil','Result')}</h2>
       <dl class="facts plain stat">
@@ -770,9 +810,10 @@
     {:else if items.length>1}
       <button class="primary" disabled={busy} onclick={convertAll}>{t('Konversi','Convert')} {items.length} {t('gambar','images')}</button>
     {/if}
-    {#if result}<a class="primary" href={result} download={downloadName || (pdf ? slug+'.pdf' : slug+'.' + outType.split('/')[1])}><Download />{t('Unduh','Download')}</a>
+    {#if result}<a class="primary" href={result} download={downloadName || (pdf ? slug+'.pdf' : (init.name ?? slug)+'.' + outType.split('/')[1])}><Download />{t('Unduh','Download')}</a>
     {:else}<button class="primary" disabled><Download />{t('Unduh','Download')}</button>{/if}
-    {#if result && !downloadName.endsWith('.zip')}<SendTo items={[{name: downloadName || (pdf ? slug+'.pdf' : slug+'.' + outType.split('/')[1]), url: result}]} from={slug} {t}/>{/if}
+    <!-- Stays in place while a new result is made: removing it would reflow the bar and move the editor. -->
+    {#if pdf ? slug!=='pdf-split' || !downloadName.endsWith('.zip') : items.length===1}<SendTo items={[{name: pdf ? slug+'.pdf' : slug+'.' + outType.split('/')[1], url: result}]} disabled={!result || downloadName.endsWith('.zip')} from={slug} {t}/>{/if}
   {/if}
 </div>
 
@@ -828,7 +869,7 @@
       <div class="editor">
         <div class="rail" role="toolbar" aria-label={t('Alat editor','Editor tools')} aria-orientation="vertical">
           {#each rail as [id,name,en,Icon]}
-            <button aria-label={t(name,en)} title={t(name,en)} aria-pressed={panel===id} onclick={()=>panel=id}><Icon /></button>
+            <button aria-label={t(name,en)} title={t(name,en)} aria-pressed={panel===id} onclick={()=>{panel=id; if(id==='text') addText()}}><Icon /></button>
           {/each}
           <button aria-label={t('Tambah lapisan gambar','Add image layer')} title={t('Tambah lapisan gambar','Add image layer')} onclick={()=>layerPicker.click()}><ImagePlus /></button>
         </div>
@@ -842,8 +883,8 @@
                 <LayerCanvas {layers} {imageWidth} {imageHeight}/>
               </Cropper>
             {:else}
-              <Annotator {source} {imageWidth} {imageHeight} width={displayWidth} bind:layers {tool} {color} size={stroke} fill={fillShape} text={label}
-                bind:selected commit={commitLayers} done={()=>panel='select'} edit={editText} {t}/>
+              <Annotator {source} {imageWidth} {imageHeight} width={displayWidth} bind:layers {tool} {color} size={stroke} fill={fillShape} text={t('Ketik teks','Type your text')}
+                bind:selected bind:editing commit={commitLayers} done={()=>panel='select'} {t}/>
             {/if}
           </div>
         </div>
@@ -1014,9 +1055,8 @@
         <section><h2>{t(...names[tool as Kind])}</h2>
           <label>{t('Warna','Color')}<input type="color" bind:value={color}/></label>
           {#if tool==='text'}
-            <label>{t('Teks','Text')}<input type="text" bind:value={label} placeholder={t('Ketik lalu klik gambar','Type, then click the image')}/></label>
             <label>{t('Ukuran','Size')} {stroke}<input type="range" min="1" max="120" bind:value={stroke}/></label>
-            <button class="secondary" disabled={!label.trim()} onclick={addText}><Plus />{t('Tambah teks','Add text')}</button>
+            <button class="secondary" onclick={()=>addText()}><Plus />{t('Tambah teks','Add text')}</button>
           {:else}
             <label>{t('Ketebalan','Size')} {stroke}px<input type="range" min="1" max="120" bind:value={stroke}/></label>
             {#if tool==='rect' || tool==='ellipse'}<label class="check"><input type="checkbox" bind:checked={fillShape}/>{t('Isi bentuk','Fill shape')}</label>{/if}
@@ -1045,7 +1085,7 @@
     {/if}
     {@render resultSection()}
     {@render outputSettings(compress)}
-    {#if last && size>items[0].size}<section><p class="warn" role="note">{t('Hasil lebih besar dari file asli. Turunkan kualitas, pilih format lain, atau pakai file asli.','Larger than original. Lower the quality, choose another format, or keep the original.')}</p></section>{/if}
+    {#if last && size>items[0].size && !init.fullFrame}<section><p class="warn" role="note">{t('Hasil lebih besar dari file asli. Turunkan kualitas, pilih format lain, atau pakai file asli.','Larger than original. Lower the quality, choose another format, or keep the original.')}</p></section>{/if}
     {#if crop && last}<section><h2>{t('Pratinjau hasil','Output preview')}</h2><img class="thumb" src={last} alt={t('Pratinjau hasil','Output preview')}/></section>{/if}
   {/if}
 </aside>
@@ -1056,6 +1096,7 @@
   {:else if !items.length}{t('Pilih file untuk mulai','Choose a file to start')}
   {:else if pdf}{items.length} {t('file','files')}{#if pageCount} · {selectedPages} {t('halaman','pages')}{/if}{#if result} · {t('siap diunduh','ready to download')} {bytes(size)}{/if}
   {:else if items.length>1}{items.length} {t('gambar','images')}{#if result} · ZIP {bytes(size)}{/if}
+  {:else if result && init.fullFrame}{imageWidth} × {imageHeight} px · {bytes(size)}
   {:else if result}{bytes(items[0].size)} → {bytes(size)} ({size>items[0].size?'+':''}{Math.round(size/items[0].size*100-100)}%)
   {:else}{items[0].name}{/if}
 </p>

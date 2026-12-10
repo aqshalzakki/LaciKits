@@ -34,7 +34,7 @@ export type Result = string | {
   output?: { name: string; blob: Blob }[];
 };
 /** Long-running tools report progress and stop when the signal aborts. */
-export type RunCtx = { progress: (fraction: number) => void; signal: AbortSignal };
+export type RunCtx = { progress: (fraction: number) => void; signal: AbortSignal; onPause?: (pause: (paused: boolean) => void) => void };
 export type Spec = {
   fields: Field[];
   run: (v: Record<string, any>, t: T, ctx?: RunCtx) => Result | Promise<Result>;

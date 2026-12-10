@@ -41,6 +41,10 @@ async function reencode(file: File, o: Opts, t: T, ctx?: RunCtx) {
     v.currentTime = start; await new Promise<void>(res => { const d = () => { v.removeEventListener('seeked', d); res() }; v.addEventListener('seeked', d); setTimeout(d, 5000) });
     v.playbackRate = Math.min(16, Math.max(0.0625, o.speed));
     draw(); rec.start(500); await v.play();
+    ctx?.onPause?.(paused => {
+      if (paused) { v.pause(); if (rec.state === 'recording') rec.pause() }
+      else { if (rec.state === 'paused') rec.resume(); void v.play() }
+    });
     await new Promise<void>((res, rej) => {
       let timer = 0, vfc = 0, over = false;
       const finish = (err?: Error) => { over = true; clearInterval(timer); if ((v as any).cancelVideoFrameCallback) (v as any).cancelVideoFrameCallback(vfc); err ? rej(err) : res() };

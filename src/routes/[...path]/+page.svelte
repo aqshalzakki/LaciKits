@@ -15,6 +15,8 @@
   import Devices from '../../lib/Devices.svelte';
   import Timers from '../../lib/Timers.svelte';
   import Capture from '../../lib/Capture.svelte';
+  import Studio from '../../lib/Studio.svelte';
+  import JobTray from '../../lib/JobTray.svelte';
   import '@fontsource-variable/dm-sans/index.css';
   import '../../lib/app.css';
 
@@ -296,6 +298,8 @@
           <Utility {slug} {preset} {t} />
         {:else if kind.startsWith('spec/')}
           <Spec slug={current.slug} module={kind.slice(5)} detail={current.detail} files={passed} {t} />
+        {:else if kind === 'studio'}
+          <Studio {t} />
         {:else if kind === 'capture'}
           <Capture {slug} {t} />
         {:else if kind === 'timers'}
@@ -368,6 +372,7 @@
   </main>
   {/if}
 </div>
+<JobTray {lang} {t} />
 <input hidden type="file" multiple bind:this={picker} accept=".pdf,.json,.txt,.jpg,.jpeg,.png,.webp" onchange={() => {receive(picker.files); picker.value=''}} />
 <dialog bind:this={modal} onclose={() => {incoming=[]; modalOpen=false}} aria-labelledby="modal-title">
   <button class="close" aria-label={t('Tutup','Close')} onclick={() => modal.close()}><X /></button>

@@ -75,6 +75,15 @@ Postman CLI is installed on this device, and can be used for API Engineering wor
 - `src/lib/SendTo.svelte` offers the next tools for a result file (targets in `nextTools`, `catalog.ts`). The file stays in memory and is dropped when the user leaves a tool any other way.
 - `src/service-worker/index.ts` caches the app at install and pages as visited; unvisited routes open offline from the `200.html` fallback that `adapter-static` writes. `node .analysis/pwa-chain.cjs` checks handoff and offline use against `build/`.
 
+## Design Studio
+
+`Studio.svelte` picks a canvas size and a template (`design-templates.ts`, our own layouts built from editor layers), then opens the Photo Editor on a blank canvas. Nothing is saved to storage. Check with `node .analysis/studio.cjs`.
+
+## Background runs and layout
+
+- `src/lib/jobs.svelte.ts` holds file and button-driven spec runs so they survive navigation; `JobTray.svelte` shows them. A tool supports pause by calling `ctx.onPause`. Image and PDF runs in `Workspace.svelte` are not in the tray yet.
+- Checks: `node .analysis/jobs.cjs` (background runs), `editor.cjs` (text boxes, copy and paste), `jumps.cjs` (nothing moves or resizes while working).
+
 ## Spec engine checks
 
 Run these from the project root after changing specs (the preview must be running on 127.0.0.1:5197; `.analysis/rebuild.ps1` rebuilds and restarts it):
