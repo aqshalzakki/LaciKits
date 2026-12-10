@@ -2,6 +2,7 @@
   import { onMount, onDestroy, untrack } from 'svelte';
   import Copy from './Copy.svelte';
   import Seg from './Seg.svelte';
+  import SendTo from './SendTo.svelte';
   import { save } from './save';
   import { zip } from './zip';
   import type { Spec, Field, Result } from './specs/types';
@@ -202,6 +203,7 @@
             {/each}
           </div>
         {/if}
+        {#if out.output?.length}<SendTo items={out.output} from={slug} {t}/>{/if}
         {#if out.css}<div class="spec-preview" style={out.stage}><div class="spec-css" style={out.css}>{out.label ?? t('Pratinjau','Preview')}</div></div>{/if}
         {#if out.svg}<div class="spec-preview"><img src={'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(out.svg)} alt={t('Pratinjau','Preview')}/></div>{/if}
         {#if out.html!==undefined}<iframe class="spec-frame" title={t('Pratinjau','Preview')} sandbox="" srcdoc={out.html}></iframe>{/if}

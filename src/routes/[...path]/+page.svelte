@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount, tick, setContext } from 'svelte';
   import { goto, onNavigate, afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
   import { House, Star, History, Settings, Menu, X, Sun, Moon, Search, Globe, LockKeyhole,
-    FolderOpen, LayoutGrid, List, ChevronRight, ChevronDown, Check, PanelLeftClose, Shapes, SlidersHorizontal, RotateCcw } from '@lucide/svelte';
-  import { tools, categories, detect, host, topTools, blurbs, aliases, type Tool } from '../../lib/catalog';
+    FolderOpen, LayoutGrid, List, ChevronRight, ChevronDown, Check, PanelLeftClose, Shapes, SlidersHorizontal, RotateCcw, Download } from '@lucide/svelte';
+  import { tools, categories, detect, host, topTools, blurbs, aliases, categoryWords, type Tool } from '../../lib/catalog';
   import Seg from '../../lib/Seg.svelte';
   import Utility from '../../lib/Utility.svelte';
   import Colors from '../../lib/Colors.svelte';
@@ -67,6 +67,12 @@
   let incoming = $state.raw<File[]>([]);
   let passed = $state.raw<File[]>([]);
   let dragging = $state(false);
+  // Installable app: the browser offers the prompt once; keep it for the settings button.
+  let installPrompt = $state.raw<(Event & { prompt: () => Promise<unknown> }) | null>(null);
+  let offlineReady = $state(false);
+  // A result handed to the next tool stays in memory; any other way of leaving a tool drops it.
+  let sending = false;
+  setContext('send', (files: File[], slug: string) => { sending = true; passed = files; goto(url('tools/' + slug)); });
   let transition: ViewTransition | undefined;
   const suggestions = $derived.by(()=>{
     const kind=detect(incoming);
@@ -87,7 +93,7 @@
       const names = tool.name.map(n => n.toLowerCase());
       if (names.includes(key)) return 0;
       if (names.some(n => n.startsWith(key))) return 1;
-      const hay = [...names,...tool.group,...tool.detail,tool.slug.replace(/-/g,' '),aliases[tool.slug] ?? ''].join(' ').toLowerCase();
+      const hay = [...names,...tool.group,...tool.detail,tool.slug.replace(/-/g,' '),aliases[tool.slug] ?? '',categoryWords[tool.category] ?? ''].join(' ').toLowerCase();
       if (hay.includes(key)) return 2;
       // Every typed word must appear somewhere ("gabung pdf" finds Merge PDF).
       return words.length > 1 && words.every(w => hay.includes(w)) ? 2 : 3;
@@ -122,6 +128,7 @@
     goto('/' + next + '/' + parts.slice(1).map(p => p + '/').join(''));
   }
   onMount(() => {
+    navigator.serviceWorker?.ready.then(() => offlineReady = true);
     const root = document.documentElement;
     dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
     root.dataset.theme = dark ? 'dark' : 'light';
@@ -153,6 +160,8 @@
     }
   });
   onNavigate(navigation => {
+    if (current && !sending) passed = [];
+    sending = false;
     if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     transition?.skipTransition();
     return new Promise<void>(resolve => {
@@ -212,7 +221,7 @@
   <title>{heading} · LaciKit</title>
   <meta name="description" content={current?.detail[i] ?? t('Alat sehari-hari langsung di browser kamu.', 'Everyday tools in your browser.')} />
 </svelte:head>
-<svelte:window onkeydown={keys} onpaste={e => receive(e.clipboardData?.files ?? null)}
+<svelte:window onbeforeinstallprompt={e => { e.preventDefault(); installPrompt = e as unknown as typeof installPrompt }} onkeydown={keys} onpaste={e => receive(e.clipboardData?.files ?? null)}
   ondragover={e => {e.preventDefault(); dragging = !current && !!e.dataTransfer?.types.includes('Files')}}
   ondragleave={e => {if (!e.relatedTarget) dragging = false}}
   ondrop={e => {e.preventDefault(); dragging = false; receive(e.dataTransfer?.files ?? null)}} />
@@ -385,6 +394,8 @@
       }} disabled={!history.length}><History />{t('Hapus riwayat','Clear history')}{#if history.length}<small>{history.length}</small>{/if}</button>
       <button class="option" onclick={clearFavorites} disabled={!favorites.length}><Star />{t('Hapus semua favorit','Clear favorites')}{#if favorites.length}<small>{favorites.length}</small>{/if}</button>
       <button class="option" onclick={resetSettings}><RotateCcw />{t('Setel ulang semua pengaturan','Reset all settings')}</button>
+      {#if installPrompt}<button class="option" onclick={async () => { await installPrompt?.prompt(); installPrompt = null }}><Download />{t('Pasang sebagai aplikasi','Install as an app')}</button>{/if}
+      {#if offlineReady}<p class="note"><Check />{t('Siap dipakai tanpa internet.','Ready to use without internet.')}</p>{/if}
       <p class="note"><LockKeyhole />{t('File dan teks kamu tidak pernah disimpan. Hanya pengaturan ini, daftar favorit, dan ID alat terakhir yang tersimpan di browser.','Your files and text are never stored. Only these settings, favorites and recent tool IDs stay in this browser.')}</p>
     </div>
   {:else}

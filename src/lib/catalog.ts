@@ -717,3 +717,38 @@ export const aliases: Record<string, string> = {
   'file-hash': 'hash checksum md5 sha256 sha1 integritas',
   'regex-tester': 'regex regular expression ekspresi reguler pola',
 };
+
+// "Continue with…" targets by result type. `many` marks tools that take several files at once.
+const chains: Record<string, [string[], string[]]> = {
+  image: [['image-crop', 'image-compress', 'image-resize', 'image-convert', 'images-to-pdf', 'image-watermark', 'remove-metadata', 'image-to-base64'], ['image-convert', 'images-to-pdf']],
+  pdf: [['pdf-compress', 'pdf-split', 'pdf-rotate', 'pdf-watermark', 'pdf-page-numbers', 'pdf-to-jpg', 'pdf-to-text'], ['pdf-merge']],
+  video: [['video-trim', 'video-compress', 'video-converter', 'video-to-gif', 'extract-audio'], []],
+  audio: [['audio-trimmer', 'audio-volume', 'audio-fade', 'audio-converter'], ['audio-joiner']],
+};
+const fileKindOf = ({ name, type }: { name: string; type: string }) =>
+  /pdf$/i.test(type) || /\.pdf$/i.test(name) ? 'pdf'
+  : /^image\/(png|jpeg|webp)$/.test(type) || /\.(png|jpe?g|webp)$/i.test(name) ? 'image'
+  : type.startsWith('video/') || /\.(mp4|webm|mov)$/i.test(name) ? 'video'
+  : type.startsWith('audio/') || /\.(wav|mp3|ogg|m4a)$/i.test(name) ? 'audio' : '';
+export function nextTools(files: { name: string; type: string }[], from: string): Tool[] {
+  const kinds = new Set(files.map(fileKindOf));
+  if (kinds.size !== 1) return [];
+  const slugs = chains[[...kinds][0]]?.[files.length > 1 ? 1 : 0] ?? [];
+  return slugs.filter(slug => slug !== from).flatMap(slug => tools.filter(tool => tool.slug === slug));
+}
+
+// Words people use for a whole category, so every tool in it is findable that way.
+export const categoryWords: Record<string, string> = {
+  images: 'gambar foto image photo picture jpg jpeg png webp',
+  pdf: 'pdf dokumen document berkas halaman page',
+  developer: 'developer programmer kode code koding programming',
+  text: 'teks text tulisan kalimat kata string writing',
+  design: 'desain design css warna color ui ux',
+  utilities: 'utilitas utility kalkulator calculator hitung alat bantu',
+  data: 'data tabel table spreadsheet excel csv json yaml',
+  security: 'keamanan security privasi privacy enkripsi encrypt rahasia',
+  files: 'file berkas folder arsip archive zip',
+  media: 'media audio video suara sound musik music mp3 mp4 rekam record',
+  business: 'bisnis business usaha toko keuangan finance uang money',
+  social: 'sosial social media sosmed instagram tiktok youtube twitter linkedin',
+};

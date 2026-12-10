@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SendTo from './SendTo.svelte';
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import Cropper from './Cropper.svelte';
   import PdfPages from './PdfPages.svelte';
@@ -771,6 +772,7 @@
     {/if}
     {#if result}<a class="primary" href={result} download={downloadName || (pdf ? slug+'.pdf' : slug+'.' + outType.split('/')[1])}><Download />{t('Unduh','Download')}</a>
     {:else}<button class="primary" disabled><Download />{t('Unduh','Download')}</button>{/if}
+    {#if result && !downloadName.endsWith('.zip')}<SendTo items={[{name: downloadName || (pdf ? slug+'.pdf' : slug+'.' + outType.split('/')[1]), url: result}]} from={slug} {t}/>{/if}
   {/if}
 </div>
 

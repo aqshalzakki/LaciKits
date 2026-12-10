@@ -15,6 +15,8 @@ A browser toolbox with 540 tools for images, PDF, audio and video, developer tas
 | Utilities | Unit and finance calculators · QR generator and scanner · stopwatch, timer, pomodoro · keyboard, mouse and gamepad testers |
 | Business, Design, Security, Files, Social | Invoices and receipts · CSS and SVG generators · hashes and encryption · ZIP and file inspectors · social image makers |
 
+Results can go straight to the next tool with **Continue with…**, without downloading first. LaciKit is installable (PWA) and works offline after the first visit.
+
 Other features: global search (`Ctrl K`) with synonyms, favorites and recents, light and dark themes, previews of input and output for file tools, and a settings panel.
 
 ## Privacy

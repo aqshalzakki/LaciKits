@@ -70,6 +70,11 @@ For design work, use [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-p
 Postman CLI is installed on this device, and can be used for API Engineering work.
 <!-- postman-cli:installation:end -->
 
+## Handoff and offline
+
+- `src/lib/SendTo.svelte` offers the next tools for a result file (targets in `nextTools`, `catalog.ts`). The file stays in memory and is dropped when the user leaves a tool any other way.
+- `src/service-worker/index.ts` caches the app at install and pages as visited; unvisited routes open offline from the `200.html` fallback that `adapter-static` writes. `node .analysis/pwa-chain.cjs` checks handoff and offline use against `build/`.
+
 ## Spec engine checks
 
 Run these from the project root after changing specs (the preview must be running on 127.0.0.1:5197; `.analysis/rebuild.ps1` rebuilds and restarts it):
@@ -79,7 +84,7 @@ Run these from the project root after changing specs (the preview must be runnin
 | `node .analysis/specs.test.mjs` | Every spec with a `sample` runs in Node and contains its `expect` |
 | `node .analysis/catalog-check.mjs` | Unique slugs; every spec tool has a spec and every spec a tool |
 | `node .analysis/audio.test.mjs` | Audio DSP: measured pitch, duration, WAV round trip, FFT |
-| `node .analysis/tools.cjs chrome|firefox|webkit [slug]` | Every tool route loads, runs its sample or fixture files, and produces a decodable result |
+| `node .analysis/tools.cjs chrome|firefox|webkit [slug] [--module=pdf] [--workers=4]` | Every tool route loads, runs its sample or fixture files, and produces a decodable result. Four parallel workers take about 7 minutes for all tools in Chrome; `--module` (spec module or devices/timers/capture) runs one area in seconds |
 | `node .analysis/pdf-tools.cjs`, `devices.cjs`, `timers.cjs`, `capture.cjs`, `video-edit.cjs` | Outputs inspected in depth (PDF text/order/redaction, input events, fake clock, fake camera and microphone, re-encoded video size) |
 
 Only synthetic fixtures are used (`.analysis/spec-fixtures.cjs`).

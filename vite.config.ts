@@ -7,7 +7,7 @@ export default defineConfig(({ command }) => ({
   plugins: [
     tailwindcss(),
     sveltekit({
-      adapter: adapter({ pages: 'build', assets: 'build' }),
+      adapter: adapter({ pages: 'build', assets: 'build', fallback: '200.html' }),
       csp: command === 'build' ? {
         mode: 'hash',
         directives: {
